@@ -1,4 +1,4 @@
 {
   "dotnetExe": "dotnet",
-  "gameDir": "<game-root>"
+  "gameDir": "<your game installation directory>"
 }
