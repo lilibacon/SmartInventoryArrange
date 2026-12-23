@@ -2,7 +2,7 @@
 
 | 决策 | 理由与边界 |
 | --- | --- |
-| **选页顺序 T1 > S+ > T2 > S− > C > F > N** | 参考页名时，具体物品名 T1 优先；S+ 是中性或不冲突页名的同 ItemId，优先于仅品类命中 T2；S− 是名称冲突或兜底页中的同 ItemId。随后是同类 C、兜底 F、原生 N。这样针管已在中性页时不会被「医疗」页吸走。层内仍用同种数量、相似度和原生页序；指定标签不受影响。入口见 [NamedTabCatalog](../../mono/src/SmartInventoryArrange.Mono/Adapters/NamedTabCatalog.Mono.cs) 和[资料入口](ARCHITECTURE.md)。 |
+| **选页顺序 T1 > S > T2 > C > F > N** | 具体物品正式名或登记别名 T1 优先，其次是已有同 ItemId 的页面 S、类别页名 T2、内容相似 C、兜底 F、游戏原生 N。S 不因其他物品名、类别名或兜底名降级。关闭页名参考时不计算 T1、T2。层内仍按同种数量、相似度和原生页序；指定页另按原约束。整组保留已证明的 T/S 格子和堆叠预留，N 项不清空其他项。入口见 [NamedTabCatalog](../../mono/src/SmartInventoryArrange.Mono/Adapters/NamedTabCatalog.Mono.cs) 和[资料入口](ARCHITECTURE.md)。 |
 | **实验跨页：全有或全无，单仓状态保护** | 只采用全收且可复核的方案；否则按既有优先序回退到批内同页规划或正常入库，不能少收。按优先级分页的设施不做既有物品跨页；普通仓只允许该 ItemId 唯一，或与仓内全部同类直接实例原生状态等价。避免替换合成会挑到的不同状态实例；不把堆满、不可堆叠当作状态不同的证据。见 [CrossPageRouting](../../mono/src/SmartInventoryArrange.Mono/Adapters/CrossPageRouting.Mono.cs) 和 [WarehouseStateEquivalent](../../mono/src/SmartInventoryArrange.Mono/Adapters/WarehouseStateEquivalent.Mono.cs)。 |
 | **原生复核与原子回滚** | 几何可行不等于游戏准入。提交前重新检查实例、来源、数量、状态、形状和槽位，接管后依原生接受与校验规则写入；失败须验证整组恢复，再决定是否回退。不能利用回退重复移动物品；[撤销](UNDO.md)也要校验当前状态。 |
 | **整理槽位拒绝：最多固定三件重试** | 只在原生槽位拒绝具体物品、且回滚已验证后，才把拒绝物留在原位重算。同一整理最多固定三件；碰撞预检、过期快照或恢复失败不重试。覆盖手动和收货后整理，不改变自动腾位路径。见[槽位重试合约](../../mono/tests/MonoContract/MonoContract.ArrangementSlotRetrySafety/)。 |

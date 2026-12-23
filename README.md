@@ -101,7 +101,7 @@ This rule was in the project description from the early versions on Nexus Mods, 
 
 Most of the code was written by an AI agent, so every change has to be checked against evidence, not accepted on trust.
 
-- **Written rules.** [AGENTS.md](AGENTS.md) lists red lines D06–D13. Agents may not read player saves or logs without separate permission. Nothing is published without my approval. A version number is never reused. Frozen expected results may not be edited to make a test pass.
+- **Written rules.** [AGENTS.md](AGENTS.md) lists red lines D06–D13. Agents do not read player saves or raw game logs. Nothing is published without my approval. A version number is never reused. Frozen expected results may not be edited to make a test pass.
 - **Release gate.** Before each release: [208 synthetic layout replays and 8,205 golden cases](mono/frozen/) in this repository, 1,383 arrangement replays kept outside it, and [59 contract test suites](mono/tests/MonoContract/).
 - **Reproducible releases.** Only the reviewed package ships; it is never rebuilt. Every file is checked by SHA-256 and recorded in an [append-only version ledger](mono/packaging/versions.json). After publishing, the package is downloaded again from an empty cache and compared. Each version has a rollback plan that is rehearsed on a copy first.
 - **Prove that a check works.** Release candidate rc.5 missed a cut-off Russian notice. The fix began with a new check, shown to fail on the old build and pass on the new one.
@@ -151,8 +151,8 @@ Feedback comes through 590+ Steam comments and 21 Nexus Mods posts. Fixes usuall
 ## Privacy and ethics
 
 - The mod collects no player data.
-- AI agents may not read saves or game logs without separate permission. Self-tests use a dedicated test save.
-- Commits use a pseudonymous identity. The full history was audited for private information before the repository was made public.
+- Share only redacted diagnostics. Self-tests require separate approval and use a dedicated test save.
+- New commits are required to use a pseudonymous project identity and a GitHub noreply address. Repository checks cover the current tree and the specified range of new commits. Historical commits, tags, and archived files may contain older metadata.
 - The "copy diagnostics" button leaves out raw error text that could contain local file paths.
 - A conflict hint names another mod only on direct evidence: the game's own call was skipped by that mod, or the mod appears in the error stack. A patch at the same place is shown as context only, without naming its author.
 - The Nexus Mods page is labelled as AI-generated.

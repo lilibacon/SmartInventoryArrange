@@ -21,3 +21,7 @@ python -X utf8 mono/tools/current.py --approved-zip $env:SIA_PUBLISHED_ZIP
 `SIA_PUBLISHED_ZIP` 指向 [VERSION.json](../../VERSION.json) 和[版本账本](../../mono/packaging/versions.json)对应的原始已发布 ZIP。工具另建开发 DLL，运行设置、物品名、范围、槽位拒绝、撤销等合约，并使用游戏自带 Mono VM 将公开布局/JSON与原批准 DLL 在同一输入下配对。旧 [frozen](../../mono/frozen/) 金标不改、不当作现版新算法的期望。已知历史合约失败不以改断言清绿，见[维护待办](MAINTENANCE_TODO.md)。
 
 三语离线 F6 用[字体宽度夹具](../../mono/tests/ContractFixtures/SettingsFontMetrics.json)及[渲染脚本](../../mono/tools/render_settings.py)；测试数据是测量值，不是字体，也不是 Unity 游戏截图。Unity 实际交互需要另外获得同意。见[发布流程](PROCESS.md)。
+
+## 完整验收
+
+current.py 构建开发副本，不代替实际候选。按[反馈验收](../../mono/tests/MonoContract/MonoContract.GroupPlacementSafety/FEEDBACK.md)先生成回执，再做落页反证、处理次数、落页、标签、同种、柜台和独立全物品名检查。另跑[发布门禁反例](../../mono/tests/ReleaseGuards/)、实际候选包原生扫描及正式和预热 IL 审计。开发检查、候选审计、已发布工件独立回读不能互相替代。

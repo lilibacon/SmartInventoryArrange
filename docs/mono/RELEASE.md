@@ -6,4 +6,4 @@
 - [候选门禁](BUILD_TEST.md#校验入口) · [ZIP 成员与批准散列](../../mono/tools/release_guard.py)
 - [正式 IL 审计](../../mono/tools/Audit-ReleaseIL.ps1) · [预热 IL 审计](../../mono/tools/Audit-SolverPrewarm.ps1) · [原生 Local / Workshop](../../mono/tools/Test-NativeReleaseScan.ps1)
 
-公告含引号时需核对工坊全文，避免客户端上传成功但公告被截断。恢复先在独立副本核对四文件哈希，再决定是否进行真实回退。
+所有公告在派发前拒绝危险字符，不试转义；派发后均独立回读三语全文与四文件。等待、唯一派发、登记和隔离回退要求以[完整流程](PROCESS.md)为准。
