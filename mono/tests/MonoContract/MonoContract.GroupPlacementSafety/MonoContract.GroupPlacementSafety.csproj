@@ -14,7 +14,7 @@
 <ItemGroup>
 <EmbeddedResource Include="$(GroupSource)/SmartInventoryArrange.Mono/Adapters/NamedTabVocabulary.tsv" LogicalName="SmartInventoryArrange.NamedTabVocabulary.tsv"/>
 <Compile Include="../../ContractFixtures/*.cs"/>
-<EmbeddedResource Include="../../ContractFixtures/NativeGameItemNames.json" LogicalName="NativeGameItemNames"/>
+
 <Compile Include="$(GroupSource)/PortedShared/**/*.cs"/>
 <Compile Include="$(GroupSource)/Compatibility/*.cs"/>
 <Compile Include="$(GroupSource)/Runtime/*.cs"/>
@@ -35,4 +35,4 @@
 <Private>false</Private>
 </Reference>
 </ItemGroup>
-</Project>
+<Import Project="../../ContractFixtures/NativeNames.targets"/></Project>

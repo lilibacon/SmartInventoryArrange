@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <_SiaNames>$(SIA_PRIVATE_FIXTURES)/NativeGameItemNames.json</_SiaNames>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(_SiaNames)" LogicalName="NativeGameItemNames" />
+  </ItemGroup>
+  <Target Name="VerifySiaNativeNames" BeforeTargets="PrepareForBuild;CoreCompile">
+    <Error Condition="'$(SIA_PRIVATE_FIXTURES)' == '' Or !Exists('$(_SiaNames)')"
+           Text="SIA_FIXTURE_MISSING: set SIA_PRIVATE_FIXTURES to the private fixture directory." />
+    <GetFileHash Files="$(_SiaNames)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_SiaNamesHash" />
+    </GetFileHash>
+    <Error Condition="'$(_SiaNamesHash)' != '67DD2E038FCFCF6E4CE45E7509B97DB6C809440902ACB7C99F1749F46DA20B9A'"
+           Text="SIA_FIXTURE_HASH: NativeGameItemNames.json does not match the frozen bytes." />
+  </Target>
+</Project>
