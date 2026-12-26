@@ -104,10 +104,17 @@ internal static class SmartInsertFeedback
     internal static bool Visible(Attempt attempt)
     {
         var window=attempt.Target.Window;
-        return SmartArrangeMod.Lifecycle.IsCurrent(attempt.Lifecycle)&&Application.isFocused&&SettingsRuntime.Gui?.Model.IsOpen!=true&&
-            (attempt.Closed?.Current()==true||
-             window!=null&&window.IsVisible()&&window.handler!=null&&window.handler.gameObject.activeInHierarchy&&
-             ReferenceEquals(window.childElement,attempt.Target.Root)&&attempt.Target.Inventory.handler!=null&&attempt.Target.Inventory.handler.gameObject.activeInHierarchy);
+        if(!SmartArrangeMod.Lifecycle.IsCurrent(attempt.Lifecycle)||!Application.isFocused||SettingsRuntime.Gui?.Model.IsOpen==true)return false;
+        if(attempt.Closed?.Current()==true)return true;
+        // During teardown the render node can outlive its Unity object. Use Unity null checks.
+        if(window==null||window.handler==null)return false;
+        var surface=window.handler.gameObject;
+        if(surface==null||!surface.activeInHierarchy||!window.IsVisible()||
+           !ReferenceEquals(window.childElement,attempt.Target.Root))return false;
+        var handler=attempt.Target.Inventory?.handler;
+        if(handler==null)return false;
+        var inventory=handler.gameObject;
+        return inventory!=null&&inventory.activeInHierarchy;
     }
     internal static string? RunningText(bool chinese)
     {

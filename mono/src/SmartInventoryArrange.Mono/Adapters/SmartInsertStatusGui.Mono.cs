@@ -7,25 +7,57 @@ namespace SmartInventoryArrange;
 internal static class SmartInsertStatusGui
 {
     private static long _serial,_watermark;
-    private static bool _selectedInsert;
+    private enum Source { Surface, Group, Hint, Insert, Arrange, Facility, SettingsTip, OrientationTip, Release }
+    private static Source _source;
+    private static long _badInsert,_badArrange;
+    private static bool _surfaceFailed;
+
+    // Keep only scalar tokens: a display failure must never cancel or retain an inventory transaction.
+    private static void DropFailedNotice(Exception error)
+    {
+        LastBounds=default;
+        switch(_source)
+        {
+            case Source.Group: GroupPlacementGuard.DiscardNotice();break;
+            case Source.Hint: InputRecovery.ClearHint();break;
+            case Source.Insert:
+                _badInsert=(SmartInsertFeedback.Current??SmartInsertFeedback.Completed)?.DisplayOrder??0;
+                break;
+            case Source.Arrange: _badArrange=ArrangeFeedback.DisplayOrder;break;
+            case Source.Facility: SmartInsertFeedback.ClearFacilityFailure();break;
+            case Source.SettingsTip: SettingsIntro.ResetTransient();break;
+            case Source.OrientationTip: OrientationIntro.ResetTransient();break;
+            case Source.Release: ReleaseNotice.Cancel();break;
+            default: _surfaceFailed=true;break;
+        }
+        _label=_closeLabel=null;
+        SettingsRuntime.LogGuiFailure(_source.ToString(),error);
+    }
     internal static long NewOrder()=>++_serial;
     internal static string SelectText(double now)
     {
-        if(!SmartArrangeMod.Lifecycle.Enabled||!Application.isFocused||SettingsRuntime.Gui?.Model.IsOpen==true)return "";
+        _source=Source.Surface;
+        if(_surfaceFailed||!SmartArrangeMod.Lifecycle.Enabled||!Application.isFocused||SettingsRuntime.Gui?.Model.IsOpen==true)return "";
+        _source=Source.Group;
         string notice=GroupPlacementGuard.Notice(now);if(notice.Length!=0)return notice;
+        _source=Source.Hint;
         var inputHint=InputRecovery.Hint(now);if(inputHint.Length!=0)return inputHint;
+        _source=Source.Insert;
         var insert=SmartInsertFeedback.Current??SmartInsertFeedback.Completed;
-        bool hasInsert=SettingsRuntime.ShowSmartInsertStatus&&insert!=null&&SmartInsertFeedback.Visible(insert);
-        bool hasArrange=SettingsRuntime.ShowArrangeNotifications||ArrangeFeedback.ExplicitUndoNotice||ArrangeFeedback.ExplicitPlacementNotice;
+        bool hasInsert=insert!=null&&insert.DisplayOrder!=_badInsert&&SettingsRuntime.ShowSmartInsertStatus&&SmartInsertFeedback.Visible(insert);
+        _source=Source.Arrange;
+        bool hasArrange=ArrangeFeedback.DisplayOrder!=_badArrange&&
+            (SettingsRuntime.ShowArrangeNotifications||ArrangeFeedback.ExplicitUndoNotice||ArrangeFeedback.ExplicitPlacementNotice);
         long io=hasInsert?insert!.DisplayOrder:0,ao=hasArrange?ArrangeFeedback.DisplayOrder:0;
         bool ir=hasInsert&&SmartInsertFeedback.Current!=null,ar=hasArrange&&ArrangeFeedback.Running;
         bool useInsert=ir!=ar?ir:io>ao;
         long order=useInsert?io:ao;
+        _source=Source.Facility;
         if(SmartInsertFeedback.FacilityFailureText(now) is {} failure&&failure.Order>=Math.Max(_watermark,order))
-        {_watermark=failure.Order;_selectedInsert=false;return failure.Text;}
+        {_watermark=failure.Order;return failure.Text;}
         if(order==0||order<_watermark)return "";
         _watermark=order;
-        _selectedInsert=useInsert;
+        _source=useInsert?Source.Insert:Source.Arrange;
         string text=useInsert?SmartInsertFeedback.StatusText(now):ArrangeFeedback.OverlayText(now);
         if(text.Length==0)return "";
         if(useInsert&&(insert?.Routing==true||insert?.NamedRoutingResult==true))
@@ -33,21 +65,28 @@ internal static class SmartInsertStatusGui
         return GameLanguage.Text(useInsert?"腾位 · ":"排列 · ",useInsert?"Make room · ":"Arrange · ")+text;
     }
     private static GUIStyle? _label,_closeLabel;
-    private static bool _drawErrorLogged;
     internal static Rect LastBounds {get;private set;}
     internal static void Draw()
     {
         LastBounds=default;
+        if(_surfaceFailed)return;
+        _source=Source.Surface;
+        try{DrawFrame();}
+        catch(Exception ex) when(SettingsRuntime.GuiFault(ex)){DropFailedNotice(ex);}
+    }
+    private static void DrawFrame()
+    {
         if(Event.current?.type!=EventType.Repaint)return;
         double now=SmartInsertFeedback.Now;
         string text=SelectText(now);bool introduction=false,settingsIntroduction=false,release=false;
         if(text.Length>0){OrientationIntro.Preempt();SettingsIntro.Preempt();ReleaseNotice.Suspend();}
         else
         {
+            _source=Source.SettingsTip;
             text=SettingsIntro.TryGetText(now);settingsIntroduction=text.Length>0;
-            if(!settingsIntroduction)text=OrientationIntro.TryGetText(now);
+            if(!settingsIntroduction){_source=Source.OrientationTip;text=OrientationIntro.TryGetText(now);}
             if(text.Length>0)ReleaseNotice.Suspend();
-            else{text=ReleaseNotice.TryGetText(now);release=text.Length>0;}
+            else{_source=Source.Release;text=ReleaseNotice.TryGetText(now);release=text.Length>0;}
             introduction=text.Length>0;
         }
         if(text.Length==0)return;
@@ -77,11 +116,10 @@ internal static class SmartInsertStatusGui
             else
             {
                 GUI.Label(new(rect.x+12,rect.y+4,textWidth,rect.height-8),text,_label);
-                if(_selectedInsert)SmartInsertFeedback.Painted(now);
+                if(_source==Source.Insert)SmartInsertFeedback.Painted(now);
             }
         }
-        catch(Exception ex){if(release)ReleaseNotice.Suspend();else if(settingsIntroduction)SettingsIntro.Preempt();else if(introduction)OrientationIntro.Preempt();if(!_drawErrorLogged){_drawErrorLogged=true;MonoLog.Warning("Automatic insertion status: "+ex.GetType().Name);}}
         finally{GUI.enabled=enabled;GUI.matrix=matrix;GUI.depth=depth;GUI.color=color;GUI.contentColor=content;}
     }
-    internal static void Reset(){_label=_closeLabel=null;IntroNoticeVisual.Reset();LastBounds=default;_drawErrorLogged=false;_watermark=0;}
+    internal static void Reset(){_label=_closeLabel=null;IntroNoticeVisual.Reset();LastBounds=default;_surfaceFailed=false;_badInsert=_badArrange=_watermark=0;}
 }

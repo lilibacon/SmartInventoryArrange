@@ -7,12 +7,14 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AssemblyName>SmartInventoryArrange.Mono</AssemblyName>
     <RootNamespace>SmartInventoryArrange</RootNamespace>
-    <Version>3.17.89</Version>
+    <Version>3.17.90</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Deterministic>true</Deterministic>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-    <DebugType>portable</DebugType>
+    <DebugType Condition="'$(Configuration)' == 'Debug'">portable</DebugType>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
     <MonoGameDir Condition="'$(MonoGameDir)' == ''">$(PROBABLY_STOLEN_MONO_DIR)</MonoGameDir>
     <MonoManagedDir Condition="'$(MonoManagedDir)' == '' and '$(MonoGameDir)' != ''">$(MonoGameDir)/Probably Stolen_Data/Managed</MonoManagedDir>
   </PropertyGroup>

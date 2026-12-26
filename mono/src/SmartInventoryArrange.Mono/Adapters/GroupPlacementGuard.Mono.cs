@@ -241,6 +241,12 @@ internal static class GroupPlacementGuard
         if(Safety.Count<8)Safety.Enqueue(Copy(key).Current);
         _until=0;
     }
+    internal static void DiscardNotice()
+    {
+        var queue=Safety.Count>0?Safety:Notices;
+        if(queue.Count>0)queue.Dequeue();
+        _until=0;
+    }
     internal static string Notice(double now)
     {
         var queue=Safety.Count>0?Safety:Notices;

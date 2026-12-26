@@ -4,6 +4,13 @@ namespace SmartInventoryArrange;
 
 internal static class SettingsRuntime
 {
+    // Unity uses ExitGUIException for control flow. Do not turn it into a failed notice.
+    internal static bool GuiFault(Exception ex)=>ex.GetType().Name!="ExitGUIException";
+    internal static void LogGuiFailure(string source,Exception ex)
+    {
+        try{MonoLog.Warning($"SIA_GUI_ERROR source={source} exception={ex.GetType().Name}");}
+        catch(Exception){ /* A broken logger must not restart the IMGUI error loop. */ }
+    }
     internal static UnifiedSettingsGui? Gui {get;private set;}
     internal static ModConfig? Config {get;private set;}
     private static ConfigEntry<bool>? _batch,_preserve,_menuTop,_notifications,_defaultOrientation,_autoInsert,_insertStatus,_afterInsert,_afterInsertContainers,_afterInsertInventory,_releaseNotices,_fixedPlacement;
@@ -231,7 +238,23 @@ public sealed class SmartSettingsDriver : MonoBehaviour
         try{double now=SmartInsertFeedback.Now;OrientationIntro.Update(now);SettingsIntro.Update(now);ReleaseNotice.Update(now);}
         catch(Exception ex){InputRecovery.PatchFault("notice-update",ex);}
     }
-    private void OnGUI(){if(!GameWork.Running)return;SettingsRuntime.Gui?.Draw();SmartInsertStatusGui.Draw();}
+    private void OnGUI()
+    {
+        if(!GameWork.Running)return;
+        var gui=SettingsRuntime.Gui;
+        try{gui?.Draw();}
+        catch(Exception ex) when(SettingsRuntime.GuiFault(ex))
+        {
+            // Close just this opening, release pointer/capture state and allow an explicit F6 retry.
+            if(gui!=null)
+            {
+                gui.Model.IsOpen=false;
+                try{gui.Close();}catch(Exception cleanup) when(SettingsRuntime.GuiFault(cleanup)){}
+            }
+            SettingsRuntime.LogGuiFailure("Settings",ex);
+        }
+        SmartInsertStatusGui.Draw();
+    }
     private void OnApplicationFocus(bool focused)
     {
         if(!GameWork.Running)return;

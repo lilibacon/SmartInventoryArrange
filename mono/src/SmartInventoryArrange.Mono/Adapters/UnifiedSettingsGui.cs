@@ -307,7 +307,7 @@ internal sealed partial class UnifiedSettingsGui
     private static string Display(SettingsHotkey key)=>key.Bound?key.ToString():T("未绑定","Unbound");
     internal void Draw()
     {
-        if(!SmartArrangeMod.Lifecycle.Enabled||!Application.isFocused||!Model.IsOpen||!StartupCompatibility.Available(CompatFeature.SettingsInput))return;
+        if(!Model.IsOpen||!SmartArrangeMod.Lifecycle.Enabled||!Application.isFocused||!StartupCompatibility.Available(CompatFeature.SettingsInput))return;
         bool enabled=GUI.enabled,changed=GUI.changed;var matrix=GUI.matrix;int depth=GUI.depth;var color=GUI.color;var content=GUI.contentColor;
         try
         {
@@ -337,7 +337,6 @@ internal sealed partial class UnifiedSettingsGui
                 ScrollVisual(track,(LayoutHeight-F6TitleHeight)*scale-2*scrollInset,_mainScroll*scale,scale);
             }
         }
-        catch(Exception ex){MonoLog.Warning("Settings GUI: "+ex.Message);}
         finally{if(_drawingClip){GUI.EndGroup();_drawingClip=false;}GUI.enabled=enabled;GUI.changed=changed;GUI.color=color;GUI.contentColor=content;GUI.matrix=matrix;GUI.depth=depth;}
     }
     internal void Dispose(){Close();if(_circle!=null)UnityEngine.Object.Destroy(_circle);_circle=null;_label=_button=_heading=_title=_hint=_child=_auxCenter=_experiment=_mainTitle=_mainSection=_mainCloseLabel=null;_fontCaption=null;_titleLoader=null;}

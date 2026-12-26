@@ -4,6 +4,7 @@ fallback	-	colloquial	en	misc
 fallback	-	colloquial	en	miscellaneous
 fallback	-	colloquial	en	other
 fallback	-	colloquial	en	others
+category	SECURITY_SUPPLY	colloquial	zh	安保物品
 category	STORAGE	colloquial	zh	背包
 category	STORAGE	colloquial	zh	容器
 category	STORAGE	colloquial	zh	儲物容器

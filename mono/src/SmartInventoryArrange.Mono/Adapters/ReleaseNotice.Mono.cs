@@ -35,7 +35,7 @@ internal static class ReleaseNotice
 
     internal static string TryGetText(double now)
     {
-        if(Expire(now)||!Surface||!_active&&!_pending)return "";
+        if((!_active&&!_pending)||Expire(now)||!Surface)return "";
         if(_active)return Text();
         _pending=false;
         if(!_replay)
