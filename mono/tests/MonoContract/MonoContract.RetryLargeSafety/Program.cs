@@ -43,6 +43,25 @@ foreach(var (width,height) in new[]{(1280,720),(1920,1080),(2560,1440),(3840,216
     Check(hit.width>0&&hit.y>UnifiedSettingsGui.Bounds(SettingsAction.DefaultOrientation).y,"nested row");
     Check(GUI.Texts.Contains(UnifiedSettingsGui.RetryCaption),"full caption "+language+width);
     Check(GUI.Texts.Contains(language=="zh-Hans"?"实验":language=="en"?"Experimental":"Эксперимент"),"experiment badge");
+    // Route real press/release coordinates through Update, not directly to Activate.
+    void Pointer(bool down,bool inside)
+    {
+        Input.Frame();
+        Input.mousePosition=inside
+            ?new(hit.x+hit.height/2,Screen.height-hit.y-hit.height/2)
+            :new(0,0);
+        Input.MouseDown=down;Input.MouseUp=!down;
+        gui.Update();
+        Input.Frame();
+    }
+    Pointer(true,true);Pointer(false,false);
+    Check(!SettingsRuntime.RetryLarge,"release outside cancels");
+    Pointer(true,true);
+    Check(!SettingsRuntime.RetryLarge,"press alone does not toggle");
+    Pointer(false,true);Draw();
+    Check(SettingsRuntime.RetryLarge,"mouse release enables retry "+language+width);
+    Pointer(true,true);Pointer(false,true);Draw();
+    Check(!SettingsRuntime.RetryLarge,"second click disables retry");
     gui.Activate(retry);
     Check(SettingsRuntime.RetryLarge,"opt in");
     gui.Activate(SettingsAction.DefaultOrientation);Draw();

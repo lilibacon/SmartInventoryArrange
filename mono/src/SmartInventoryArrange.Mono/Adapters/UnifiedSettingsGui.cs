@@ -121,13 +121,15 @@ internal sealed partial class UnifiedSettingsGui
         else if(!Input.GetMouseButton(0))CancelPointerPress();
     }
     internal bool BlocksCancel=>SmartArrangeMod.Lifecycle.Enabled&&(Model.IsOpen||_blockedCancelFrame==Time.frameCount);
+    // Keep reverse priority without treating any particular control as the last one.
+    private static readonly SettingsAction[] HitActions=(SettingsAction[])Enum.GetValues(typeof(SettingsAction));
     private SettingsAction Hit(Vector2 point)
     {
         if(!Model.IsOpen||!Panel().Contains(point))return SettingsAction.None;
-        for(int n=(int)SettingsAction.TopClose;n>=(int)SettingsAction.BatchEnabled;n--)
+        for(int n=HitActions.Length-1;n>=0;n--)
         {
-            var action=(SettingsAction)n;
-            if(HitBounds(action).Contains(point))return action;
+            var action=HitActions[n];
+            if(action!=SettingsAction.None&&HitBounds(action).Contains(point))return action;
         }
         return SettingsAction.None;
     }
