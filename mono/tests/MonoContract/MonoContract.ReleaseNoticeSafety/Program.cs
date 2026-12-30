@@ -5,8 +5,8 @@ int checks=0;
 void Check(bool yes,string name){checks++;if(!yes)throw new Exception(name);}
 var mod=new SmartArrangeMonoMod();mod.Init(new());mod.OnEnable();LocHelper.Code="zh-Hans";GameLanguage.Refresh();
 const string legacyMarker="release-notice-cross-tab-31773-v1.txt";
-const string newHeading="设置页（F6）重新排版了。";
-const string fullChinese=newHeading+"分成「整理」「放入物品时」「窗口与提示」三组，每个选项后面都有一句说明，相关选项挂在主选项下面。你原来的设置全部原样保留；整理快捷键和右键菜单移到了「整理」组。2K、4K 屏幕下窗口会跟着放大。";
+const string newHeading="新增实验选项：";
+const string fullChinese=newHeading+"按 F6，在「整理」里打开「物品不旋转，保持原版方向」下面的「大仓库没算好时多算一会儿」。整理大仓库时，如果普通计算算不完，会再多算一次：可能摆得更整齐，也可能多花一点时间、结果不变。默认关闭。";
 string dataKey=MonoDiagnostics.ModId+"/"+ReleaseNotice.MarkerFile;
 var config=ModHelper.GetConfig(MonoDiagnostics.ModId);
 string Draw(){GUI.Texts.Clear();GUI.Operations.Clear();SmartInsertStatusGui.Draw();return string.Join("\n",GUI.Texts);}
@@ -30,10 +30,11 @@ if(args.Length==2)
     if(args[0]=="write")
     {
         ModHelper.WriteModDataFileText(MonoDiagnostics.ModId,legacyMarker,"previous");
-        Check(!Marked(),"legacy 3.17.73 marker must not suppress the F6 note");
+        ModHelper.WriteModDataFileText(MonoDiagnostics.ModId,"release-notice-f6-31781-v1.txt","previous");
+        Check(!Marked(),"legacy markers must not suppress the retry note");
     }
     else if(args[0]!="read")throw new ArgumentException("Expected write or read.");
-    Check(ReleaseNotice.MarkerFile=="release-notice-f6-31781-v1.txt","new marker namespace");
+    Check(ReleaseNotice.MarkerFile=="release-notice-retry-31791-v1.txt","new marker namespace");
     Check(ModHelper.ModDataFileExists(MonoDiagnostics.ModId,legacyMarker),"legacy marker present on disk");
     ReleaseNotice.ManualArrangementFinished(ArrangeOutcome.Applied);
     if(args[0]=="write")
@@ -115,8 +116,8 @@ Reset();ModHelper.BeforeWrite=(path,_)=>{if(path==ReleaseNotice.MarkerFile)throw
 Check(Draw().Contains(newHeading)&&!Marked(),"marker failure is not a premature dismissal");Input.Frame();ReleaseNotice.Update(ReleaseNoticeNow()+6);Check(!Marked(),"failed marker remains unread");ModHelper.BeforeWrite=null;
 foreach(var (locale,label,heading) in new[]{
     ("zh-Hans","有新功能时",newHeading),
-    ("en","New features","F6 settings have a new layout."),
-    ("ru","О новом","Обновили окно настроек (F6).")})
+    ("en","New features","New experimental option:"),
+    ("ru","О новом","Новая экспериментальная настройка:")})
 foreach(var screen in new[]{(1920,1080),(1280,720),(800,600),(480,360)})
 {
     Reset();Screen.width=screen.Item1;Screen.height=screen.Item2;LocHelper.Code=locale;GameLanguage.Refresh();
