@@ -238,7 +238,7 @@ public sealed partial class DefaultBlockSegmentGenerator : IDisposable
     {
         _height=Math.Min(height,_p.Height);_limit=_work+additionalWork;_hit=false;_placed.Clear();
         long end=_limit;_certificate=alreadyGood;_compatExtension=0;_certFound=false;_extraCertified=columns&&optional?_budget.CertifiedColumns:0;
-        var saved=_ledger!=null&&quotaNs<_ledger.SliceRemaining?_ledger.SetSlice(quotaNs):GenerationWork.AllowanceNs;
+        var saved=_ledger!=null&&quotaNs<_ledger.SliceRemaining?_ledger.SetSlice(quotaNs):(_ledger?.Limit??GenerationWork.AllowanceNs);
         try
         {
         Charge(columns?WorkStage.Columns:WorkStage.Slab,3500+500L*_blocks.Count+180L*_wide*_p.Usable.Length);

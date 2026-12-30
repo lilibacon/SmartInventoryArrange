@@ -40,12 +40,15 @@ internal sealed partial class UnifiedSettingsGui
     private static string MenuCaption=>R("右键菜单","Right-click menu","Контекстное меню");
     private static string PromptCaption=>R("显示提示：","Show prompts:","Показывать:");
     private static string ReplayNoticeCaption=>R("查看最近一次更新说明","View latest update notes","Последние изменения");
+    internal static string RetryCaption=>R("大仓库没算好时多算一会儿","Search longer when a large container isn't solved","Дольше искать решение для большого хранилища");
+    internal static string RetryHelp=>R("普通计算算不完时，再多算一次。可能摆得更整齐，也可能多花时间结果不变。","If the normal search runs out, try once more with a larger budget. The layout may get tidier, or it may take longer with the same result.","Если обычный поиск исчерпает лимит, повторить его один раз с увеличенным лимитом. Предметы могут разместиться аккуратнее, но иногда поиск займёт больше времени без изменения результата.");
     private static string ExperimentalCaption=>R("实验","Experimental","Эксперимент");
     private static string ScopeEditCaption(bool expanded)=>expanded?R("收起","Collapse","Свернуть"):R("编辑","Edit","Изменить");
 
     // These are labels for the F6 surface, not the registered config names.
     private static string MainCaption(SettingsAction action)=>action switch
     {
+        SettingsAction.RetryLarge=>RetryCaption,
         SettingsAction.DefaultOrientation=>R("物品不旋转，保持原版方向","Do not rotate items; keep vanilla orientation","Не вращать предметы: исходная ориентация"),
         SettingsAction.PreserveEnabled=>R("显示\"保留原位排列\"","Show “Keep-in-Place Arrange”","Показывать «Сортировка с сохранением мест»"),
         SettingsAction.MenuTop=>R("模组功能置顶","Mod options at top","Пункты мода в начале меню"),
@@ -67,6 +70,7 @@ internal sealed partial class UnifiedSettingsGui
 
     private static string MainHint(SettingsAction action)=>action switch
     {
+        SettingsAction.RetryLarge=>RetryHelp,
         SettingsAction.DefaultOrientation=>R("关闭后竖放物品更省空间，枪械除外","When off, saves space by standing items upright, except firearms","Выкл.: вертикально для экономии места, кроме огнестрельного оружия"),
         SettingsAction.PreserveEnabled=>R("不切换方式也能用另一种整理","Use the other sort mode without switching settings","Второй режим доступен без смены настройки"),
         SettingsAction.MenuTop=>R("SIA 的选项排在菜单最上面","Lists SIA actions at the top","Команды SIA вверху меню"),
@@ -143,7 +147,7 @@ internal sealed partial class UnifiedSettingsGui
             float next=textX+titleWidth+F6InlineGap;
             if(experiment)
             {
-                V("experiment",next,row+(h-BadgeHeight)/2,badge,BadgeHeight);
+                V(a==SettingsAction.RetryLarge?"retry-experiment":"experiment",next,row+(h-BadgeHeight)/2,badge,BadgeHeight);
                 next+=badge+F6InlineGap;
             }
             y+=h;
@@ -184,7 +188,9 @@ internal sealed partial class UnifiedSettingsGui
         V("keep-help",keepLabelX,hintY,pickInline?hintW:cardText,keepHelp);
         y+=cardsH+F6ModeBelow;
 
-        Option(SettingsAction.DefaultOrientation);
+        float orientation=Option(SettingsAction.DefaultOrientation);
+        if(!measureDefault&&SettingsRuntime.DefaultOrientation)
+            Branch(orientation,Option(SettingsAction.RetryLarge,true,true));
 
         float KeyWidth(SettingsHotkey key,SettingsBinding binding)=>Math.Max(F6KeyMin,W(keys?.Capture==binding?T("按键…","Press key…"):Display(key))+2*F6KeyPad);
         float changeW=W(T("修改","Change"))+F6TextSlack,clearW=W(T("清除","Clear"))+F6TextSlack,resetW=W(T("重置","Reset"))+F6TextSlack;
@@ -484,9 +490,9 @@ internal sealed partial class UnifiedSettingsGui
         var active=ActionEnabled(action);
         ViewLabel(action+"-caption",MainCaption(action),active?F6Text:F6Inactive,nested?_child:_label);
         DrawHelp(action+"-hint",active?F6Muted:F6Inactive);
-        if(action==SettingsAction.BatchPageRoom)
+        if(action is SettingsAction.BatchPageRoom or SettingsAction.RetryLarge)
         {
-            var badge=ViewRect("experiment");
+            var badge=ViewRect(action==SettingsAction.RetryLarge?"retry-experiment":"experiment");
             FrameF6(badge,F6Amber,F6Bg);
             FitLabel(Inset(badge,BadgePadding*MainScale,0),ExperimentalCaption,F6Amber,_experiment!);
         }
@@ -513,6 +519,7 @@ internal sealed partial class UnifiedSettingsGui
         DrawModeCard(SettingsAction.ModeSmart,!SettingsRuntime.ShortcutPreserve);
         DrawModeCard(SettingsAction.ModePreserve,SettingsRuntime.ShortcutPreserve);
         DrawMainOption(SettingsAction.DefaultOrientation,SettingsRuntime.DefaultOrientation);
+        DrawMainOption(SettingsAction.RetryLarge,SettingsRuntime.RetryLarge,true);
         DrawF6Check(SettingsAction.BatchEnabled,SettingsRuntime.ArrangeHotkeyEnabled);
         ViewLabel("arrange-label",ArrangeCaption,F6Text);
         SmallKey("arrange",Model.Arrange,SettingsBinding.Arrange);

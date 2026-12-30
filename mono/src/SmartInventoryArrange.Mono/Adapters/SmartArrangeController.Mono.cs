@@ -216,6 +216,7 @@ internal static class SmartArrangeMod
         bool layered=tx.DefaultOrientation&&(automatic==null
             ? tx.FixedCount==0||GunUnlockBound.HasMovableGun(tx.Problem)
             : tx.FixedCount==0&&!GunUnlockBound.HasMovableGun(tx.Problem));
+        bool retryLarge=layered&&SettingsRuntime.RetryLarge;
         var watch=automatic==null?null:new InventoryTransaction.PostInsertSnapshot(tx);
         void StopIfChanged()
         {
@@ -269,7 +270,7 @@ internal static class SmartArrangeMod
 
             if(layered)
             {
-                using var chooser=new BlockSegmentArrangeController(LayeredFinalResults);
+                using var chooser=new BlockSegmentArrangeController(LayeredFinalResults){RetryLarge=retryLarge};
                 var pick=chooser.Arrange(tx.Problem,tx.OriginalPlacements,tx.SessionContext,true,cancel:token,routeGunsToCanonical63:true);
                 if(!pick.Applicable)throw new InvalidOperationException("Detached layout rejected: "+pick.Path+": "+pick.Reason);
                 // Legal .63 fallback is an actual final layout, not the native engine's no-op sentinel.

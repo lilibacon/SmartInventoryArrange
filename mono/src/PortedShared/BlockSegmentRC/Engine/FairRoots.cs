@@ -35,7 +35,7 @@ public sealed partial class DefaultBlockSegmentGenerator
             long remaining=_ledger?.SliceRemaining??0;
             if(!yielded||_work>=end||(_ledger!=null&&remaining<1000))break;
             if(_ledger!=null&&quantum>=remaining&&_ledger.Used==roundStart)break;
-            quantum=Math.Min(GenerationWork.AllowanceNs,quantum*4);
+            quantum=Math.Min((_ledger?.Limit??GenerationWork.AllowanceNs),quantum*4);
             nodeQuantum=Math.Min(WorkLimit,nodeQuantum*4);
         }
         _hit=roots.Count>0;

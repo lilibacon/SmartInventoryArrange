@@ -180,8 +180,8 @@ public sealed partial class DefaultBlockSegmentGenerator
             else if(root.Height==0)TryCover(0,0,0);
             else Columns(0,0,0,0,0,root.Height);
         },()=>{_columnPicks.Clear();_placed.Clear();},
-          (root,q)=>root.Gun!=null?Math.Min(GenerationWork.AllowanceNs,Math.Max(24_000_000,q*7)):
-            root.Height==0?Math.Min(GenerationWork.AllowanceNs,q*4):q);
+          (root,q)=>root.Gun!=null?Math.Min((_ledger?.Limit??GenerationWork.AllowanceNs),Math.Max(24_000_000,q*7)):
+            root.Height==0?Math.Min((_ledger?.Limit??GenerationWork.AllowanceNs),q*4):q);
     }
     private void Columns(int y,BigInteger groups,BigInteger occupied,BigInteger gunbox,int depth,int rootHeight=0)
     {

@@ -25,6 +25,7 @@ public sealed class BlockSegmentArrangeController : IDisposable
     private readonly GlobalArrangeController _nonDefault=new();
     private readonly FinalLayoutCache? _sessionResults;
     public BlockSegmentArrangeController(FinalLayoutCache? sessionResults=null)=>_sessionResults=sessionResults;
+    public bool RetryLarge {get;init;}
     public static int LowerBound(LayoutProblem p)
     {
         int area=p.Items.Sum(i=>i.Orientations.Min(o=>o.Mask.Area))+p.Fixed.Sum(a=>a.Mask.Area);
@@ -36,11 +37,22 @@ public sealed class BlockSegmentArrangeController : IDisposable
         BudgetPlan? work=null,CancellationToken cancel=default,bool cache=true,bool routeGunsToCanonical63=false)
     {
         bool directGun=defaultOrientation&&routeGunsToCanonical63&&GunUnlockBound.HasMovableGun(input);
+        bool retry=RetryLarge&&defaultOrientation&&work==null&&!directGun;
+        Outcome Solve()
+        {
+            var first=ArrangeCore(input,original,context,defaultOrientation,work,cancel,directGun);
+            if(!retry||first.Path!="fallback-31763"||first.Reason!="shared-work-limit"||
+               first.SharedWork?.ExhaustedAt.Length is not >0)return first;
+            cancel.ThrowIfCancellationRequested();
+            var second=ArrangeCore(input,original,context,true,null,cancel,false,4*GenerationWork.AllowanceNs);
+            cancel.ThrowIfCancellationRequested();
+            return second;
+        }
         // Non-default, startup JIT, and explicit laboratory budgets never fill or read the game FIFO.
         if(!defaultOrientation||!cache||work!=null||_sessionResults==null)
-            return ArrangeCore(input,original,context,defaultOrientation,work,cancel,directGun);
+            return Solve();
         cancel.ThrowIfCancellationRequested();
-        string key=FinalLayoutCache.Key(input,defaultOrientation,directGun?FinalLayoutCache.AlgorithmVersion+"/direct-gun-63":FinalLayoutCache.AlgorithmVersion);
+        string key=FinalLayoutCache.Key(input,defaultOrientation,retry?FinalLayoutCache.AlgorithmVersion+"/retry4":directGun?FinalLayoutCache.AlgorithmVersion+"/direct-gun-63":FinalLayoutCache.AlgorithmVersion);
         bool hit=_sessionResults.TryGet(key,out long epoch,out var entry);
         if(hit)
         {
@@ -51,13 +63,13 @@ public sealed class BlockSegmentArrangeController : IDisposable
             {UsableCells=usable,SafetyNetVisualIssue=entry.SafetyNetVisualIssue,Legacy63SeedKind=entry.SeedKind,
              AttemptedLayer=entry.AttemptedLayer,CacheLookupMs=0};
         }
-        var result=ArrangeCore(input,original,context,true,null,cancel,directGun);
+        var result=Solve();
         cancel.ThrowIfCancellationRequested();
         _sessionResults.Publish(key,epoch,result);
         return result;
     }
     private Outcome ArrangeCore(LayoutProblem input,IReadOnlyList<Placement> original,string context,bool defaultOrientation,
-        BudgetPlan? work,CancellationToken cancel,bool directGun)
+        BudgetPlan? work,CancellationToken cancel,bool directGun,long allowance=GenerationWork.AllowanceNs)
     {
         var budget=work??BudgetPlan.Research(input);
         if(budget.RootSlice<1||budget.MaxRootSlice<budget.RootSlice||budget.Slab<0||budget.Columns<0||
@@ -89,7 +101,7 @@ public sealed class BlockSegmentArrangeController : IDisposable
             {UsableCells=cells,Legacy63SeedKind=a.SeedKind};
         }
 
-        var ledger=new GenerationWork(input.Usable.Length);
+        var ledger=new GenerationWork(input.Usable.Length,allowance);
         LayoutProblem? normalized=null;
         LayoutProblem Problem()=>normalized??=CanonicalLegacy.Normalize(input);
         GunUnlockBound.Proof gun=new(0,0,0,"not-completed",true);

@@ -13,7 +13,7 @@ internal static class SettingsRuntime
     }
     internal static UnifiedSettingsGui? Gui {get;private set;}
     internal static ModConfig? Config {get;private set;}
-    private static ConfigEntry<bool>? _batch,_preserve,_menuTop,_notifications,_defaultOrientation,_autoInsert,_insertStatus,_afterInsert,_afterInsertContainers,_afterInsertInventory,_releaseNotices,_fixedPlacement;
+    private static ConfigEntry<bool>? _batch,_preserve,_menuTop,_notifications,_retryLarge,_defaultOrientation,_autoInsert,_insertStatus,_afterInsert,_afterInsertContainers,_afterInsertInventory,_releaseNotices,_fixedPlacement;
     private static ConfigEntry<string>? _scope,_mode;
     internal static bool ShortcutPreserve=>_mode?.Value=="Preserve";
     internal static ArrangeShortcutScope ShortcutScope=>_scope?.Value=="UnderMouse"?ArrangeShortcutScope.UnderMouse:ArrangeShortcutScope.AllOpen;
@@ -70,6 +70,7 @@ internal static class SettingsRuntime
     {try{_closedAutoInsert!.Set(value);}finally{SmartInsertController.Cancel("closed-auto-insert-option-changed");}}
     internal static bool AutoInsert=>(_autoInsert?.Value??false)&&StartupCompatibility.Available(CompatFeature.MakeRoom);
     internal static void SetAutoInsert(bool value){try{_autoInsert!.Set(value);}finally{SmartInsertController.Cancel("auto-insert-option-changed");}}
+    internal static bool RetryLarge=>_retryLarge?.Value??false;
     internal static bool DefaultOrientation=>_defaultOrientation?.Value??false;
     internal static bool MenuOnTop=>_menuTop?.Value??false;
     internal static bool ArrangeHotkeyEnabled=>_batch?.Value??false;
@@ -106,6 +107,7 @@ internal static class SettingsRuntime
         _insertStatus=config.Define("ShowSmartInsertStatus",true,"Arrangement",()=>GameLanguage.Text("腾位时显示提示","Show prompts when making room"),()=>GameLanguage.Text("显示腾位过程及结果提示，独立于整理提示。","Shows room-making progress and results, independently of arrange prompts."),false);
         _autoInsert=config.Define("ExperimentalSmartInsert",false,"Arrangement",()=>GameLanguage.Text("实验性：拖入放不下时自动腾位","Experimental: Make room if dropped items don't fit"),()=>GameLanguage.Text("仅处理明确拖入的已打开容器；尽量装入，剩余留在原处。可用撤销整理撤回上一次成功的自动腾位。","Open grid containers only. Makes room on demand; leftovers stay at the source. Use Undo Arrange to undo the last successful room-making operation."),false);
         _mode=config.Define("ArrangeShortcutMode","Smart","Shortcuts",()=>GameLanguage.Text("整理方式","Arrange mode"),new[]{"Smart","Preserve"},null,false);
+        _retryLarge=config.Define("ExperimentalRetryLarge",false,"Arrangement",()=>UnifiedSettingsGui.RetryCaption,()=>UnifiedSettingsGui.RetryHelp,false);
         _defaultOrientation=config.Define("ExperimentalDefaultOrientation",firstProfile,"Arrangement",()=>GameLanguage.Text("实验性：整理时物品不旋转（保持原版摆放方向）","Experimental: Do not rotate items when arranging (vanilla orientation)"),()=>GameLanguage.Text("仅影响可移动物品；枪械可旋转以竖向互锁，其他物品使用默认朝向。无可用布局时保持原样。","Movable items only. Firearms may rotate for vertical interlocking; other items use their default orientation. Preserves layout if no candidate fits."),false);
         _notifications=config.Define("ShowArrangeNotifications",false,"Arrangement",()=>GameLanguage.Text("整理时显示提示","Show arrange prompts"),()=>GameLanguage.Text("默认关闭。控制进行中、忙碌、队列和全部结果通知；错误日志不受影响。","Default off. Controls all arrangement notifications; errors remain logged."),false);
         ArrangeFeedback.ClearOverlay();
@@ -173,6 +175,12 @@ internal static class SettingsRuntime
     internal static void Enable(){InputRecovery.FocusChanged();if(Config==null)throw new InvalidOperationException("Settings config missing.");GameLanguage.Reset();Gui=new UnifiedSettingsGui(Config);FixedRules.SaveInitial();OrientationIntro.Initialize();SettingsIntro.Initialize(Gui.Model);ReleaseNotice.Initialize();}
     internal static void Disable(){InputRecovery.FocusChanged();DropGestureLifetime.Clear();CaptureFrameClock.Reset();ReleaseNotice.SceneChanged();PostInsertArrange.Clear();OrientationIntro.ResetTransient();SettingsIntro.ResetTransient();SmartInsertController.Cancel("mod-disabled");InsertFailureMemo.Cache.Clear();Gui?.Dispose();Gui=null;GameLanguage.Reset();OpenInventoryBatch.Clear();ArrangeUndo.Clear();ArrangeFeedback.ResetTransient();SmartInsertFeedback.Cancel();SmartInsertStatusGui.Reset();}
     internal static void SceneChanged(){InputRecovery.FocusChanged();DropGestureLifetime.Clear();CaptureFrameClock.Reset();ReleaseNotice.SceneChanged();PostInsertArrange.Clear();OrientationIntro.ResetTransient();SettingsIntro.ResetTransient();SmartInsertController.Cancel("scene-changed");InsertFailureMemo.Cache.Clear();Gui?.SceneChanged();OpenInventoryBatch.Clear();ArrangeUndo.Clear();ArrangeFeedback.ResetTransient();SmartInsertFeedback.Cancel();SmartInsertStatusGui.Reset();}
+    internal static void SetRetryLarge(bool value)
+    {
+        if(RetryLarge==value)return;
+        try{_retryLarge!.Set(value);}
+        finally{OpenInventoryBatch.Clear();SmartArrangeMod.Invalidate();}
+    }
     internal static void SetDefaultOrientation(bool value)
     {
         bool changed=DefaultOrientation!=value;

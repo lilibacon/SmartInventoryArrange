@@ -13,7 +13,8 @@ public sealed class GenerationWork
     internal const long AllowanceNs = 350_000_000;
     private readonly int[] _scale;
     private readonly int[] _activation;
-    private long _sliceEnd=AllowanceNs;
+    internal readonly long Limit;
+    private long _sliceEnd;
     private readonly long[] _charged=new long[12];
     private readonly long[] _raw=new long[12];
     private readonly int[] _operations=new int[12];
@@ -21,10 +22,11 @@ public sealed class GenerationWork
     internal string ExhaustedAt {get;private set;}="";
     internal long Denied {get;private set;}
     internal bool Exhausted=>ExhaustedAt.Length!=0;
-    internal long Remaining=>AllowanceNs-Used;
+    internal long Remaining=>Limit-Used;
     internal long SliceRemaining=>_sliceEnd-Used;
-    internal GenerationWork(int physicalCells)
+    internal GenerationWork(int physicalCells,long limit=AllowanceNs)
     {
+        _sliceEnd=Limit=limit;
         // SlabTraversal.Board uses a different representation beyond eight words.
         bool wide=physicalCells>512;
         _scale=wide?WorkTariff.Wide:WorkTariff.Narrow;
@@ -49,7 +51,7 @@ public sealed class GenerationWork
         if(_operations[i]==0)ns+=_activation[i];
         if(ns>_sliceEnd-Used)
         {
-            if(_sliceEnd<AllowanceNs)throw new SliceYield();
+            if(_sliceEnd<Limit)throw new SliceYield();
             Deny(stage,ns);
         }
         Used+=ns;
@@ -76,7 +78,7 @@ public sealed class GenerationWork
     public sealed record Trace(long AllowanceNs,long ChargedNs,string ExhaustedAt,long DeniedNs,Phase[] Phases);
     internal Trace GetTrace()
     {
-        return new(AllowanceNs,Used,ExhaustedAt,Denied,Enumerable.Range(0,_charged.Length)
+        return new(Limit,Used,ExhaustedAt,Denied,Enumerable.Range(0,_charged.Length)
             .Select(i=>new Phase(((WorkStage)i).ToString(),_charged[i],_operations[i],0,_raw[i])).ToArray());
     }
 }
