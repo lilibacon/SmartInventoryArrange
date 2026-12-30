@@ -312,6 +312,7 @@ public sealed partial class DefaultBlockSegmentGenerator
             // Test the original void family and residual necessary conditions
             // *before* paying to allocate the dense column/row bitsets.
             var voids=new HashSet<BigInteger>();
+            var twins=new Dictionary<BigInteger,BigInteger>();
             for(int amount=air;amount>=Math.Max(0,air-optionalCount);amount--)
             {
                 Charge(WorkStage.CoverPrep,95);
@@ -320,6 +321,7 @@ public sealed partial class DefaultBlockSegmentGenerator
                 {
                     Charge(WorkStage.CoverPrep,70);
                     int rows=(amount+width-1)/width;if(rows>_height)continue;
+                    BigInteger right=0;
                     for(int side=0;side<2;side++)
                     {
                         Charge(WorkStage.CoverPrep,185L*_wide*rows);
@@ -329,7 +331,10 @@ public sealed partial class DefaultBlockSegmentGenerator
                             int take=Math.Min(left,width);left-=take;int x=side==0?_p.Width-take:0;
                             bits|=((BigInteger.One<<take)-1)<<(yy*_p.Width+x);
                         }
-                        if((bits&(_blocked|occupied))==0)voids.Add(bits);
+                        if((bits&(_blocked|occupied))!=0)continue;
+                        voids.Add(bits);
+                        if(side==0)right=bits;
+                        else if(right!=0&&right!=bits)twins[bits]=right;
                     }
                 }
             }
@@ -338,6 +343,15 @@ public sealed partial class DefaultBlockSegmentGenerator
             var prepared=PrepareResidual(key,groups,free,optional,spaces,air);
             if(prepared==null){_columnResidualsCompleted++;_coverDead.Add(residualKey);return;}
             sortedVoids=spaces.OrderBy(b=>VoidPerimeter(b)).ThenBy(b=>b).ToArray();
+            // Only swap surviving mirrors of the same void; keep unrelated slots intact.
+            if(twins.Count!=0)
+            {
+                var slots=new Dictionary<BigInteger,int>();
+                for(int i=0;i<sortedVoids.Length;i++)slots[sortedVoids[i]]=i;
+                foreach(var pair in twins)
+                    if(slots.TryGetValue(pair.Key,out int li)&&slots.TryGetValue(pair.Value,out int ri)&&li<ri)
+                        (sortedVoids[li],sortedVoids[ri])=(sortedVoids[ri],sortedVoids[li]);
+            }
             graph=new BitsetCoverGraph(this,groups,occupied,optional,prepared);
             Forget(key);
             _graphBuilds++;

@@ -263,7 +263,7 @@ public sealed partial class DefaultBlockSegmentGenerator
                 if((bits&used)==0)voids.Add((bits,2*(width+rows),width));
             }
         }
-        foreach(var v in voids.OrderBy(a=>a.Perimeter).ThenBy(a=>a.Width))
+        foreach(var v in voids.OrderBy(a=>a.Perimeter).ThenBy(a=>a.Width).ThenByDescending(a=>a.Bits))
         {
             if(_hit)break;
             Charge(WorkStage.SlabResidual,180L*_wide);

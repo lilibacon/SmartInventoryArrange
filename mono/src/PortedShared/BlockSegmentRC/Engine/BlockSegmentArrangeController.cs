@@ -41,8 +41,9 @@ public sealed class BlockSegmentArrangeController : IDisposable
         Outcome Solve()
         {
             var first=ArrangeCore(input,original,context,defaultOrientation,work,cancel,directGun);
-            if(!retry||first.Path!="fallback-31763"||first.Reason!="shared-work-limit"||
-               first.SharedWork?.ExhaustedAt.Length is not >0)return first;
+            if(!retry||first.Path!="fallback-31763")return first;
+            bool exhausted=first.Reason=="shared-work-limit"&&first.SharedWork?.ExhaustedAt.Length is >0;
+            if(!exhausted&&first.Reason!="search-slice-limit")return first;
             cancel.ThrowIfCancellationRequested();
             var second=ArrangeCore(input,original,context,true,null,cancel,false,4*GenerationWork.AllowanceNs);
             cancel.ThrowIfCancellationRequested();
@@ -101,6 +102,9 @@ public sealed class BlockSegmentArrangeController : IDisposable
             {UsableCells=cells,Legacy63SeedKind=a.SeedKind};
         }
 
+        // The ordinary pass and larger containers retain their original stage limits.
+        if(allowance==4*GenerationWork.AllowanceNs&&cells is >100 and <=300)
+            budget=budget with {Slab=budget.Slab*4,Columns=budget.Columns*4};
         var ledger=new GenerationWork(input.Usable.Length,allowance);
         LayoutProblem? normalized=null;
         LayoutProblem Problem()=>normalized??=CanonicalLegacy.Normalize(input);
