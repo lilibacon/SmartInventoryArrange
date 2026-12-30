@@ -3,7 +3,7 @@ namespace SmartInventoryArrange;
 
 internal static class ReleaseNotice
 {
-    internal const string MarkerFile="release-notice-f6-31781-v1.txt";
+    internal const string MarkerFile="release-notice-retry-31791-v1.txt";
     private const double ReadThreshold=5,HoverSeconds=2,MaxLifetime=60;
     private static bool _loaded,_seen,_pending,_active,_painted,_mousePressed,_replay,_markerAttempted;
     private static double _duration,_remaining,_visible,_deadline,_lastNow=-1;
@@ -49,9 +49,9 @@ internal static class ReleaseNotice
         return text;
     }
 
-    private static string Text()=>GameLanguage.Russian?"Обновили окно настроек (F6).\nТеперь в нём три раздела: «Сортировка», «При переносе» и «Окно и подсказки». У каждой настройки есть краткое пояснение, а связанные опции находятся под основной настройкой.\nВаши настройки сохранены. Горячая клавиша сортировки и параметры контекстного меню теперь в разделе «Сортировка». На экранах 2K и 4K окно увеличивается.":
-            GameLanguage.Chinese?"设置页（F6）重新排版了。\n分成「整理」「放入物品时」「窗口与提示」三组，每个选项后面都有一句说明，相关选项挂在主选项下面。\n你原来的设置全部原样保留；整理快捷键和右键菜单移到了「整理」组。2K、4K 屏幕下窗口会跟着放大。":
-            "F6 settings have a new layout.\nOptions are grouped under “Arrange”, “When placing items”, and “Window and prompts”. Each option has a short description, and related options sit under their main setting.\nYour settings are unchanged. The arrange shortcut and right-click menu settings are now under “Arrange”. On 2K and 4K screens, the window scales up.";
+    private static string Text()=>GameLanguage.Russian?"Новая экспериментальная настройка: нажмите F6 и в разделе «Сортировка» включите «Дольше искать решение для большого хранилища» под пунктом «Не вращать предметы: исходная ориентация». Если при сортировке большого хранилища обычный поиск исчерпает лимит, мод попробует ещё раз. Предметы могут разместиться аккуратнее, но иногда поиск займёт чуть больше времени без изменения результата. По умолчанию выключено.":
+            GameLanguage.Chinese?"新增实验选项：按 F6，在「整理」里打开「物品不旋转，保持原版方向」下面的「大仓库没算好时多算一会儿」。整理大仓库时，如果普通计算算不完，会再多算一次：可能摆得更整齐，也可能多花一点时间、结果不变。默认关闭。":
+            "New experimental option: press F6 and, under Arrange, turn on Search longer when a large container isn't solved (below Do not rotate items; keep vanilla orientation). When arranging a large container, if the normal search runs out, the mod tries once more: the layout may get tidier, or it may take a little longer with the same result. Off by default.";
 
     internal static void Painted(Rect panel,Rect close){_painted=true;_lastPaintFrame=Time.frameCount;_panel=panel;_close=close;_width=Screen.width;_height=Screen.height;}
     internal static void FocusChanged(){_blockedFrame=-1;_finger=null;_mousePressed=false;Suspend();}
