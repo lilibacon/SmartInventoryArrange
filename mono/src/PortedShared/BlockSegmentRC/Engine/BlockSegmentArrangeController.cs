@@ -20,7 +20,7 @@ public sealed class BlockSegmentArrangeController : IDisposable
         public string? Legacy63SeedKind {get;init;}
         public double CacheLookupMs {get;init;}
     }
-    public const int Direct63UsableCellLimit=300;
+    public const int Direct63UsableCellLimit=100;
     public static int UsableCells(LayoutProblem p){int n=0;foreach(bool usable in p.Usable)if(usable)n++;return n;}
     private readonly GlobalArrangeController _nonDefault=new();
     private readonly FinalLayoutCache? _sessionResults;
