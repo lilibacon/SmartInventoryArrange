@@ -11,9 +11,12 @@ VISUAL_FIXTURES = P / 'tests/ContractFixtures'
 
 
 # Explicit so that removing or renaming a project fails the check. The five
-# overlapping UI suites still run in the original net6 pass below as well.
+# overlapping UI suites still run in the original UI pass below as well.
 RESTORED = (
     'AutoInsertOptInSafety',
+    'TemperatureSafety',
+    'DiagnosticsSafety',
+    'ScopeSafety',
     'ContainerVisibilitySafety',
     'ContextualSettingsSafety',
     'FirstProfileOrientationSafety',
@@ -52,7 +55,7 @@ def restored_contracts():
             # Exercise the project's declared language version, not a CLI override.
             dev.run('build-restored-' + name, [
                 dev.DOTNET, 'build', str(path), '-c', 'Release', '--nologo', '-warnaserror',
-                '-p:SiaRestoredContracts=true', '-p:PROBABLY_STOLEN_MONO_DIR=' + str(dev.GAME)])
+                '-p:PROBABLY_STOLEN_MONO_DIR=' + str(dev.GAME)])
             dll = P / 'artifacts' / project / 'bin/Release/net8.0' / (project + '.dll')
             args = [dev.DOTNET, str(dll), str(output)]
             if name == 'FixedRulesVisualSafety':
@@ -100,19 +103,20 @@ def main():
                  'ItemNamesSafety', 'SupplyBoxesSafety'):
         n = 'MonoContract.' + name
         dev.build_project(P / 'tests/MonoContract' / n / (n + '.csproj'), 'build-' + name)
-        run = [dev.DOTNET, str(P / 'artifacts' / n / 'bin/Release/net6.0' / (n + '.dll')),
+        run = [dev.DOTNET, str(P / 'artifacts' / n / 'bin/Release/net8.0' / (n + '.dll')),
                str(dev.E / ('ui-draws' if name == 'SettingsVisualSafety' else name))]
         if name in ('SettingsVisualSafety', 'FixedRulesVisualSafety'):
             run.append(str(VISUAL_FIXTURES / 'SettingsFontMetrics.json'))
         dev.run(name, run)
     dev.build_project(P / 'tools/MonoEmbedHost/MonoEmbedHost.csproj', 'build-host')
-    for suite, label, entry in (('PostInsertRangesSafety', 'ranges', 'PostInsertRangesChecks'),
+    for suite, label, entry in (('DisabledSortMenu', 'disabled-sort', 'DisabledSortMenuChecks'),
+                               ('PostInsertRangesSafety', 'ranges', 'PostInsertRangesChecks'),
                                ('ArrangementSlotRetrySafety', 'slot-retry', 'ArrangementSlotRetryChecks'),
                                ('UndoSafety', 'undo', 'UndoSafetyChecks'),
                                ('CounterTransferSafety', 'counter-transfer', 'CounterTransferChecks')):
         n = 'MonoContract.' + suite
         dev.build_project(P / 'tests/MonoContract' / n / (n + '.csproj'), 'build-' + label)
-        dev.run(label, [dev.DOTNET, str(P / 'artifacts/MonoEmbedHost/bin/Release/net6.0/MonoEmbedHost.dll'),
+        dev.run(label, [dev.DOTNET, str(P / 'artifacts/MonoEmbedHost/bin/Release/net8.0/MonoEmbedHost.dll'),
             str(dev.GAME / 'MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'), str(dev.MANAGED), str(dev.PACKAGE),
             str(P / 'artifacts' / n / 'bin/Release/netstandard2.1' / (n + '.dll')),
             str(P / 'tests/Equivalence/public-inputs'), str(dev.E / f'{label}-actual.json'), entry])

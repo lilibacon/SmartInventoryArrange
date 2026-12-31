@@ -24,17 +24,18 @@ NativeIdentity.Initialize();MonoLog.Logger=new ModLog();
 var inv=new GameGridInventory();var item=new GameItem{identifier="x",Name="x",modifiedShape=GridShape.Rect(1,2,4,2),itemTypes=new(){"MATERIAL","MATERIAL"}};inv.Add(item);
 var input=typeof(InventoryTransaction).GetMethod("InputContext",BindingFlags.Static|BindingFlags.NonPublic)!;
 var legacy=typeof(LegacyInventoryTransaction).GetMethod("InputContext",BindingFlags.Static|BindingFlags.NonPublic)!;
-var captured=(CapturedInputContext)input.Invoke(null,new object[]{item})!;
+CapturedInputContext ReadCurrent() => (CapturedInputContext)input.Invoke(null,new object?[]{item,null,false})!;
+var captured=ReadCurrent();
 Check(captured.LegacyJson()==(string)legacy.Invoke(null,new object[]{item})!,"legacy input JSON bytes match exactly");
 foreach(var action in new Action[]{()=>item.itemTypes.Add("OTHER"),()=>item.Removable=false,()=>item.modifiedShape.DefaultCells=new[]{(0,0)},()=>item.modifiedShape.orientation=1}){
- action();var fresh=(CapturedInputContext)input.Invoke(null,new object[]{item})!;Check(fresh.LegacyJson()==(string)legacy.Invoke(null,new object[]{item})!,"mutated input bytes match");Check(captured.SameValues(fresh)==(captured.LegacyJson()==fresh.LegacyJson()),"typed equality matches legacy JSON predicate");
+ action();var fresh=ReadCurrent();Check(fresh.LegacyJson()==(string)legacy.Invoke(null,new object[]{item})!,"mutated input bytes match");Check(captured.SameValues(fresh)==(captured.LegacyJson()==fresh.LegacyJson()),"typed equality matches legacy JSON predicate");
 }
 // A patched MayRemove getter may change categories. Both versions must freeze
 // category input before invoking that getter, rather than after native builders.
 string CallbackInput(bool old)
 {
  item.itemTypes=new(){"BEFORE"};item.MayRemoveCallback=()=>{item.itemTypes.Add("AFTER");item.MayRemoveCallback=null;};
- return old?(string)legacy.Invoke(null,new object[]{item})!:((CapturedInputContext)input.Invoke(null,new object[]{item})!).LegacyJson();
+ return old?(string)legacy.Invoke(null,new object[]{item})!:(ReadCurrent()).LegacyJson();
 }
 Check(CallbackInput(true)==CallbackInput(false),"side-effecting native getter evaluation order preserved");
 Console.WriteLine($"VALIDATION_EVIDENCE_SAFETY checks={checks}/{checks} fullPredicateOracle=True noNativeBoundaryElided=True callbackGuardsRetained=True pointerAliases=True rollover=True inputBytes=True exit=0");

@@ -27,7 +27,7 @@
 <HintPath>$(PROBABLY_STOLEN_MONO_DIR)/Probably Stolen_Data/Managed/0Harmony.dll</HintPath>
 <Private>false</Private>
 </Reference>
-<PackageReference Include="System.Text.Json" Version="10.0.3"/>
+<PackageReference Include="System.Text.Json" Version="10.0.16"/>
 </ItemGroup>
 <ItemGroup>
 <Reference Include="Newtonsoft.Json">

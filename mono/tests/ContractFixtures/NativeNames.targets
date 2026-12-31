@@ -14,14 +14,9 @@
     <Error Condition="'$(_SiaNamesHash)' != '67DD2E038FCFCF6E4CE45E7509B97DB6C809440902ACB7C99F1749F46DA20B9A'"
            Text="SIA_FIXTURE_HASH: NativeGameItemNames.json does not match the frozen bytes." />
   </Target>
-  <!-- Additional local pass only. Keep the original target and dependencies for existing checks. -->
-  <PropertyGroup Condition="'$(SiaRestoredContracts)' == 'true'">
-    <TargetFramework>net8.0</TargetFramework>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(SiaRestoredContracts)' == 'true'">
-    <!-- System.Text.Json comes from the SDK runtime. Resolve game references in place. -->
-    <PackageReference Remove="System.Text.Json" />
+  <!-- The embedded Mono host resolves its own references from the game directory. -->
+  <ItemGroup>
     <Reference Update="0Harmony;Newtonsoft.Json" Private="false" />
-    <Compile Include="$(MSBuildThisFileDirectory)Current/InPlaceReferences.cs" />
+    <Compile Condition="'$(TargetFramework)' == 'net8.0'" Include="$(MSBuildThisFileDirectory)Current/InPlaceReferences.cs" />
   </ItemGroup>
 </Project>

@@ -48,7 +48,7 @@ def check():
     print(f'ENVIRONMENT PASS gameAssemblies={len(expected)}/{len(expected)} nativeMonoPresent=True noInstall=True exit=0', flush=True)
 
 def build_project(project, label):
-    # Source-linked net6.0 fixtures compile the production C# sources with the pinned modern compiler.
+    # Source-linked net8.0 fixtures compile the production C# sources with the pinned modern compiler.
     compiler = ['-p:LangVersion=latest'] if project.is_relative_to(P / 'tests') else []
     return run(label, [DOTNET, 'build', str(project), '-c', 'Release', '--nologo', '-warnaserror',
                        '-p:MonoGameDir=' + str(GAME), '-p:PROBABLY_STOLEN_MONO_DIR=' + str(GAME), *compiler])
@@ -73,13 +73,13 @@ def suites(group):
         if name in ('MonoContract.DisabledSortMenu','MonoContract.UndoSafety','MonoContract.FirearmOrientationSafety','MonoContract.SmartInsertSafety','MonoContract.SmartInsertCancellation','MonoContract.SmartInsertFeedback','MonoContract.PostInsertArrangeSafety','MonoContract.FixedPlacementSafety','MonoContract.ArrangementSlotRetrySafety','MonoContract.CounterTransferSafety'):
             # Game-shipped Harmony targets Mono's emitter, not the .NET 6 VM.
             build_project(P / 'tools/MonoEmbedHost/MonoEmbedHost.csproj', 'build-embed-host')
-            host = P / 'artifacts/MonoEmbedHost/bin/Release/net6.0/MonoEmbedHost.dll'
+            host = P / 'artifacts/MonoEmbedHost/bin/Release/net8.0/MonoEmbedHost.dll'
             asm = P / 'artifacts' / name / 'bin/Release/netstandard2.1' / (name + '.dll')
             run('run-' + name, [DOTNET, str(host), str(GAME / 'MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'),
                 str(MANAGED), str(PACKAGE), str(asm), str(P / 'tests/Equivalence/public-inputs'),
                 str(E / (name+'-actual.json')), 'CounterTransferChecks' if name.endswith('CounterTransferSafety') else 'ArrangementSlotRetryChecks' if name.endswith('ArrangementSlotRetrySafety') else 'FixedPlacementChecks' if name.endswith('FixedPlacementSafety') else 'PostInsertArrangeChecks' if name.endswith('PostInsertArrangeSafety') else 'InsertFeedbackChecks' if name.endswith('SmartInsertFeedback') else 'InsertCancellationProbe' if name.endswith('SmartInsertCancellation') else 'SmartInsertChecks' if name.endswith('SmartInsertSafety') else 'FirearmOrientationChecks' if name.endswith('FirearmOrientationSafety') else 'UndoSafetyChecks' if name.endswith('UndoSafety') else 'DisabledSortMenuChecks'])
             continue
-        exe = P / 'artifacts' / name / 'bin/Release/net6.0' / (name + '.dll')
+        exe = P / 'artifacts' / name / 'bin/Release/net8.0' / (name + '.dll')
         output = E / name
         output.mkdir(exist_ok=True)
         extra = PACKAGE / 'SmartInventoryArrange.Mono.dll' if name.endswith('UiText') else output
@@ -97,7 +97,7 @@ def vm_test(kind, approved_reference=None):
         asm = P / 'artifacts/Equivalence.MonoRuntime/bin/Release/netstandard2.1/Equivalence.MonoRuntime.dll'
         entry, expected = 'MonoRuntimeTests', (H / json.loads((P.parent / 'VERSION.json').read_text('utf-8'))['referenceBaseline']) / 'replay.json'
     build_project(project, 'build-' + kind)
-    host = P / 'artifacts/MonoEmbedHost/bin/Release/net6.0/MonoEmbedHost.dll'
+    host = P / 'artifacts/MonoEmbedHost/bin/Release/net8.0/MonoEmbedHost.dll'
     output = E / (kind + '-actual.json')
     run('run-' + kind, [DOTNET, str(host), str(GAME / 'MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'),
                        str(MANAGED), str(PACKAGE), str(asm), str(P / 'tests/Equivalence/public-inputs'),
@@ -137,13 +137,13 @@ def main():
     if action in ('menu-native', 'all'):
         build_project(P / 'tools/MonoEmbedHost/MonoEmbedHost.csproj', 'build-embed-host')
         build_project(P / 'tests/MenuNative/MenuNative.csproj', 'build-menu-native')
-        run('run-menu-native', [DOTNET, str(P / 'artifacts/MonoEmbedHost/bin/Release/net6.0/MonoEmbedHost.dll'),
+        run('run-menu-native', [DOTNET, str(P / 'artifacts/MonoEmbedHost/bin/Release/net8.0/MonoEmbedHost.dll'),
             str(GAME / 'MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'), str(MANAGED), str(PACKAGE),
             str(P / 'artifacts/MenuNative/bin/Release/netstandard2.1/MenuNative.dll'),
             str(P / 'tests/Equivalence/public-inputs'), str(E / 'menu-native-actual.json'), 'NativeMenuPatchChecks'])
     if action == 'all':
         build_project(P / 'tests/FirearmNative/FirearmNative.csproj', 'build-firearm-native')
-        run('run-firearm-native', [DOTNET, str(P / 'artifacts/MonoEmbedHost/bin/Release/net6.0/MonoEmbedHost.dll'),
+        run('run-firearm-native', [DOTNET, str(P / 'artifacts/MonoEmbedHost/bin/Release/net8.0/MonoEmbedHost.dll'),
             str(GAME / 'MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'), str(MANAGED), str(PACKAGE),
             str(P / 'artifacts/FirearmNative/bin/Release/netstandard2.1/FirearmNative.dll'),
             str(P / 'tests/Equivalence/public-inputs'), str(E / 'firearm-native-actual.json'), 'NativeFirearmChecks'])

@@ -11,7 +11,7 @@ $managed=Join-Path $Game 'Probably Stolen_Data/Managed'
 $vm=Join-Path $Game 'MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll'
 $pkg=Join-Path $root 'package/SmartInventoryArrange.Mono'
 $fixtures=Join-Path $root 'artifacts/MonoContract.CompatibilitySafety/bin/Release/netstandard2.1/MonoContract.CompatibilitySafety.dll'
-$hostDll=Join-Path $root 'artifacts/MonoEmbedHost/bin/Release/net6.0/MonoEmbedHost.dll'
+$hostDll=Join-Path $root 'artifacts/MonoEmbedHost/bin/Release/net8.0/MonoEmbedHost.dll'
 $resultDir=(New-Item -ItemType Directory -Path $Result -Force).FullName
 [void][Reflection.Assembly]::LoadFrom((Join-Path $managed 'DseCecil.dll'))
 Push-Location $root
