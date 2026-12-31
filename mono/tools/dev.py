@@ -82,8 +82,7 @@ def suites(group):
         exe = P / 'artifacts' / name / 'bin/Release/net8.0' / (name + '.dll')
         output = E / name
         output.mkdir(exist_ok=True)
-        extra = PACKAGE / 'SmartInventoryArrange.Mono.dll' if name.endswith('UiText') else output
-        run('run-' + name, [DOTNET, str(exe), str(extra)])
+        run('run-' + name, [DOTNET, str(exe), str(output)])
     print(group + ' PASS', flush=True)
 
 def vm_test(kind, approved_reference=None):
