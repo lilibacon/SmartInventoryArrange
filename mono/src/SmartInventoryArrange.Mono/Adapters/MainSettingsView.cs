@@ -40,8 +40,8 @@ internal sealed partial class UnifiedSettingsGui
     private static string MenuCaption=>R("右键菜单","Right-click menu","Контекстное меню");
     private static string PromptCaption=>R("显示提示：","Show prompts:","Показывать:");
     private static string ReplayNoticeCaption=>R("查看最近一次更新说明","View latest update notes","Последние изменения");
-    internal static string RetryCaption=>R("大仓库没算好时多算一会儿","Search longer when a large container isn't solved","Дольше искать решение для большого хранилища");
-    internal static string RetryHelp=>R("普通计算算不完时，再多算一次。可能摆得更整齐，也可能多花时间结果不变。","If the normal search runs out, try once more with a larger budget. The layout may get tidier, or it may take longer with the same result.","Если обычный поиск исчерпает лимит, повторить его один раз с увеличенным лимитом. Предметы могут разместиться аккуратнее, но иногда поиск займёт больше времени без изменения результата.");
+    internal static string RetryCaption=>R("整理没算好时多算一会儿","Search longer when arranging isn't solved","Искать дольше, если сортировка не удалась");
+    internal static string RetryHelp=>R("适用于约 100 格以上的仓库。普通计算算不完时，再多算一次，可能摆得更整齐，也可能多花时间、结果不变。","For containers of about 100 cells or more. If the normal search runs out, try once more. The layout may get tidier, or it may take longer with the same result.","Для хранилищ примерно от 100 ячеек. Если обычный поиск исчерпает лимит, повторить его ещё раз. Раскладка может стать аккуратнее, но иногда придётся подождать дольше без изменения результата.");
     private static string ExperimentalCaption=>R("实验","Experimental","Эксперимент");
     private static string ScopeEditCaption(bool expanded)=>expanded?R("收起","Collapse","Свернуть"):R("编辑","Edit","Изменить");
 

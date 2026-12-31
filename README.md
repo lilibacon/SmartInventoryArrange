@@ -47,9 +47,10 @@ Keeping one kind together may leave a gap, and filling that gap may split anothe
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/solver-routes-dark.svg">
-  <img src="docs/readme/solver-routes-light.svg" width="800" alt="Flow chart. If items can rotate, a general search is used. If not, containers with up to 300 usable cells use the solver from version 3.17.63. Larger ones use a block search and return to the version 3.17.63 solver if the result misses the targets. Every result is checked, applied and verified.">
+  <img src="docs/readme/solver-routes-light.svg" width="800" alt="Flow chart. If items can rotate, a general search is used. If not, containers with up to 100 usable cells use the solver from version 3.17.63. Larger ones use a block search and return to the version 3.17.63 solver if the result misses the targets. Every result is checked, applied and verified.">
 </picture>
 
+- **Search longer when arranging isn't solved** (experimental, off by default): For containers of about 100 cells or more. If the normal search runs out, try once more. The layout may get tidier, or it may take longer with the same result. Enable it under **Arrange** in F6 with item rotation disabled.
 - **General search** remembers dead ends, so it can skip them later. A weighted score picks the final layout, and a small learned model breaks ties.
 - **Block search** treats each kind of item as one building block, then solves the rest as an exact cover problem with Algorithm X. If the result misses its targets, the v3.17.63 solver takes over.
 - **The search limit** counts steps, not seconds, so slow and fast computers get the same layout.

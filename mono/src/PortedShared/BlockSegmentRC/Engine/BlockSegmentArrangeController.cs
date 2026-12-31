@@ -26,6 +26,38 @@ public sealed class BlockSegmentArrangeController : IDisposable
     private readonly FinalLayoutCache? _sessionResults;
     public BlockSegmentArrangeController(FinalLayoutCache? sessionResults=null)=>_sessionResults=sessionResults;
     public bool RetryLarge {get;init;}
+    // Compare91: only the two lowest occupied boundary rows, no center column.
+    private static (bool Hit,bool Recessed) LeftGap(LayoutProblem p,Placement[] places,int height)
+    {
+        int width=p.Width, bottom=height-1;
+        var rows=new byte[2,width];
+        void Mark(IEnumerable<Placement> items,byte kind)
+        {
+            foreach(var a in items)foreach(var c in a.Mask.Cells)
+            {
+                int row=bottom-a.Y-c.Y;
+                if((uint)row<2)rows[row,a.X+c.X]=kind;
+            }
+        }
+        Mark(p.Fixed,2);Mark(places,1);
+        bool hit=false, recessed=false;
+        for(int row=0;row<2&&row<=bottom;row++)
+        {
+            bool right=false;
+            for(int x=(width+1)/2;x<width;x++)
+                if(rows[row,x]==1){right=true;break;}
+            if(!right)continue;
+            bool previous=false;
+            for(int x=0;x<width/2;x++)
+            {
+                bool empty=rows[row,x]==0&&p.Usable[x,bottom-row];
+                if(empty&&previous){hit=true;if(x==1)recessed=true;}
+                previous=empty;
+            }
+        }
+        return (hit,recessed);
+    }
+
     public static int LowerBound(LayoutProblem p)
     {
         int area=p.Items.Sum(i=>i.Orientations.Min(o=>o.Mask.Area))+p.Fixed.Sum(a=>a.Mask.Area);
@@ -173,6 +205,23 @@ public sealed class BlockSegmentArrangeController : IDisposable
                 int cmp=BlockSegmentChecks.Compare(candidate.Counts,rankOnly.Counts,true);
                 if(cmp<0||cmp==0&&StringComparer.Ordinal.Compare(candidate.Key,rankOnly.Key)<0)rankOnly=candidate;
             }
+            if(cells is >100 and <=300)
+            {
+                var issue=LeftGap(Problem(),best.Placements,best.Counts.H);
+                // Do not buy a new reference for an interior notch with a flush left edge.
+                if(issue.Hit&&(reference!=null||issue.Recessed))
+                {
+                    bool paid=reference!=null;
+                    GetReference();
+                    cancel.ThrowIfCancellationRequested();
+                    var q=reference!.Placements;
+                    var c=oldCounts!;
+                    if(c.E==best.Counts.E&&c.H==best.Counts.H&&c.B==best.Counts.B&&
+                       c.GunUnlock<=best.Counts.GunUnlock&&BlockSegmentChecks.Validate(Problem(),q,true)==""&&
+                       !LeftGap(Problem(),q,c.H).Hit)
+                        return Save(q,c,"prefer-31763",false,paid?"left-reuse":"left-lazy",layer,rankOnly.Key);
+                }
+            }
             return Save(best.Placements,best.Counts,path,true,reason,layer,rankOnly.Key);
         }
         try
@@ -212,6 +261,10 @@ public sealed class BlockSegmentArrangeController : IDisposable
                     slabLeft-=search.Work-lastWork;lastWork=search.Work;
                     var result=Admit(search.Candidates,1);if(result!=null)return result;
                     if(ledger.Exhausted)break;
+                    // A deep column rescue on a wide page needs repeated types to amortize branching.
+                    if(!RetryLarge&&work==null&&cells is >100 and <=300&&p.Width>=2*p.Height&&
+                       h==hmin&&count==0&&
+                       3L*p.Items.Select(it=>it.ItemId).Distinct(StringComparer.Ordinal).Count()>=2L*p.Items.Count)break;
                     generator.Retain(_=>false);
                 }
                 if(columnLeft>0&&h<=heightLimit)
