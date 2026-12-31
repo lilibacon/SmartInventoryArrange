@@ -1,12 +1,68 @@
 """Active Mono development checks paired with a trusted published ZIP; never installs or publishes."""
 from pathlib import Path
 import argparse
+import os
 
 import dev
 from release_guard import DLL, LEDGER, check_version, inspect_package, read_json, require, validate_history
 
 P = Path(__file__).resolve().parents[1]
 VISUAL_FIXTURES = P / 'tests/ContractFixtures'
+
+
+# Explicit so that removing or renaming a project fails the check. The five
+# overlapping UI suites still run in the original net6 pass below as well.
+RESTORED = (
+    'AutoInsertOptInSafety',
+    'ContainerVisibilitySafety',
+    'ContextualSettingsSafety',
+    'FirstProfileOrientationSafety',
+    'FixedRulesVisualSafety',
+    'FrameBudgetSafety',
+    'IntroVisualSafety',
+    'ItemNamesSafety',
+    'MenuLifecycle',
+    'OrientationIntroSafety',
+    'PostInsertScopeUi',
+    'PresetsTrimSafety',
+    'PublicApiSafety',
+    'RawCaptureSafety',
+    'ReleaseNoticeSafety',
+    'RuleImeSafety',
+    'RuleRemoveSafety',
+    'SettingsCopySafety',
+    'SettingsIntroSafety',
+    'SettingsSafety',
+    'ShapeOffsetSafety',
+    'StateReuseSafety',
+    'SupplyBoxesSafety',
+    'ValidationEvidenceSafety',
+)
+
+
+def restored_contracts():
+    os.environ.setdefault('PROBABLY_STOLEN_MONO_DIR', str(dev.GAME))
+    failures = []
+    for name in RESTORED:
+        project = 'MonoContract.' + name
+        path = P / 'tests/MonoContract' / project / (project + '.csproj')
+        output = dev.E / 'restored' / name
+        output.mkdir(parents=True, exist_ok=True)
+        try:
+            # Exercise the project's declared language version, not a CLI override.
+            dev.run('build-restored-' + name, [
+                dev.DOTNET, 'build', str(path), '-c', 'Release', '--nologo', '-warnaserror',
+                '-p:SiaRestoredContracts=true', '-p:PROBABLY_STOLEN_MONO_DIR=' + str(dev.GAME)])
+            dll = P / 'artifacts' / project / 'bin/Release/net8.0' / (project + '.dll')
+            args = [dev.DOTNET, str(dll), str(output)]
+            if name == 'FixedRulesVisualSafety':
+                args.append(str(VISUAL_FIXTURES / 'SettingsFontMetrics.json'))
+            dev.run('restored-' + name, args)
+        except RuntimeError as error:
+            failures.append(name)
+            print(error, flush=True)
+    print(f'RESTORED total={len(RESTORED)} failures={failures}', flush=True)
+    return failures
 
 
 def approved_reference(path):
@@ -35,6 +91,7 @@ def main():
     args = parser.parse_args()
     dev.check()
     reference = approved_reference(args.approved_zip)
+    failures = restored_contracts()
     dev.build()
     dev.run('prewarm-il', ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
         str(P / 'tools/Audit-SolverPrewarm.ps1'), '-Dll', str(dev.PACKAGE / DLL),
@@ -61,6 +118,8 @@ def main():
             str(P / 'tests/Equivalence/public-inputs'), str(dev.E / f'{label}-actual.json'), entry])
     dev.vm_test('goldens', approved_reference=reference)
     dev.vm_test('replay', approved_reference=reference)
+    if failures:
+        raise RuntimeError('Failed restored contracts: ' + ', '.join(failures))
     print('CURRENT_CHECK PASS reference=approved-workshop json=8205 layouts=208 noInstall=True exit=0', flush=True)
 
 
