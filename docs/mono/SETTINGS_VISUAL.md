@@ -18,9 +18,9 @@
 
 在「物品不旋转，保持原版方向」下显示，默认关闭。关闭父项时保留开关状态。
 
-- **整理没算好时多算一会儿**：适用于约 100 格以上的仓库。普通计算算不完时，再多算一次，可能摆得更整齐，也可能多花时间、结果不变。
-- **Search longer when arranging isn't solved**：For containers of about 100 cells or more. If the normal search runs out, try once more. The layout may get tidier, or it may take longer with the same result.
-- **Искать дольше, если сортировка не удалась**：Для хранилищ примерно от 100 ячеек. Если обычный поиск исчерпает лимит, повторить его ещё раз. Раскладка может стать аккуратнее, но иногда придётся подождать дольше без изменения результата.
+- **整理时多算一会儿**：每次整理的计算时间约为平时的 3 倍。少数仓库会摆得更整齐，多数没有变化。
+- **Search longer when arranging**：Each arrange takes about 3 times as long to calculate. A few containers end up tidier; most stay the same.
+- **Дольше искать раскладку**：Расчёт каждой сортировки занимает примерно в 3 раза больше времени. Некоторые хранилища станут аккуратнее, большинство не изменится.
 
 ## 设计参考
 
