@@ -211,12 +211,10 @@ internal static class SmartArrangeMod
             ArrangeFeedback.Finish(notice,ArrangeOutcome.Unchanged);
             yield break;
         }
-        // BC5FDC3C's native route for after-insert gun pages. Keep the
-        // current manual route, and its no-movable-gun sibling, unchanged.
-        bool layered=tx.DefaultOrientation&&(automatic==null
-            ? tx.FixedCount==0||GunUnlockBound.HasMovableGun(tx.Problem)
-            : tx.FixedCount==0&&!GunUnlockBound.HasMovableGun(tx.Problem));
-        bool retryLarge=layered&&SettingsRuntime.RetryLarge;
+        // Snapshot the setting on the main thread, including native fallback pages.
+        bool retryLarge=tx.DefaultOrientation&&SettingsRuntime.RetryLarge;
+        string engine="native",fallback="none";
+        double solveMs=0;
         var watch=automatic==null?null:new InventoryTransaction.PostInsertSnapshot(tx);
         void StopIfChanged()
         {
@@ -245,7 +243,7 @@ internal static class SmartArrangeMod
             {
                 if(!afterInsert)tx.PrepareManaged();else tx.PrepareManaged(token);
                 token.ThrowIfCancellationRequested();
-                return layered?(GlobalArrangeController.Request?)null:search.Begin(tx.Problem,tx.OriginalPlacements,tx.SessionContext,tx.DefaultOrientation,false);
+                return tx.DefaultOrientation?(GlobalArrangeController.Request?)null:search.Begin(tx.Problem,tx.OriginalPlacements,tx.SessionContext,tx.DefaultOrientation,false);
             });
         }
         catch(Exception ex){preparation=Task.FromException<GlobalArrangeController.Request?>(ex);}
@@ -268,7 +266,19 @@ internal static class SmartArrangeMod
             task=ArrangeWork(automatic,token=>
         {
 
-            if(layered)
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            var route=FastPackRoute.Select(tx.Problem,tx.DefaultOrientation,afterInsert,retryLarge,token);
+            token.ThrowIfCancellationRequested();
+            fallback=route.Reason;
+            if(route.Layout is {} fast)
+            {
+                engine="FastPack";
+                var ordered=tx.OrderLayeredInstances(fast);
+                solveMs=timer.Elapsed.TotalMilliseconds;
+                var done=new Native34Solver.SearchProgress(ordered,1,0,0,1,1,1,true,true,false,"fastpack");
+                return (result:ordered,baseline:(LayoutScore?)null,Diagnostic:engine,progress:done);
+            }
+            if(route.Layered)
             {
                 using var chooser=new BlockSegmentArrangeController(LayeredFinalResults){RetryLarge=retryLarge};
                 var pick=chooser.Arrange(tx.Problem,tx.OriginalPlacements,tx.SessionContext,true,cancel:token,routeGunsToCanonical63:true);
@@ -280,12 +290,18 @@ internal static class SmartArrangeMod
                 long nodes=pick.Search?.Work??0;
                 var layerProgress=new Native34Solver.SearchProgress(detached,1,nodes,nodes,pick.CandidateCount,pick.CandidateCount,
                     pick.CandidateCount,true,true,false,pick.Reason);
+                engine="block-segment/"+pick.Path;
+                solveMs=timer.Elapsed.TotalMilliseconds;
                 return (result:detached,baseline:(LayoutScore?)null,Diagnostic:"block-segment/"+pick.Path,progress:layerProgress);
             }
-            var progress=request!.Session.Advance(request.NodeBudget,request.SolutionBatch,token,cancelDetachedRefills:afterInsert);
+            // Only the native route creates a pending continuation.
+            request??=search.Begin(tx.Problem,tx.OriginalPlacements,tx.SessionContext,tx.DefaultOrientation,false);
+            var progress=request.Session.Advance(request.NodeBudget,request.SolutionBatch,token,cancelDetachedRefills:afterInsert);
             bool collect=request.Session.CollectsDiagnostics;
             LayoutScore? baseline=collect?DeterministicSolver.Evaluate(tx.Problem,tx.OriginalPlacements):null;
-            return (result:tx.OrderInstances(progress.Result,collect),baseline,Diagnostic:request.Session.Diagnostic,progress);
+            var native=tx.OrderInstances(progress.Result,collect);
+            solveMs=timer.Elapsed.TotalMilliseconds;
+            return (result:native,baseline,Diagnostic:request.Session.Diagnostic,progress);
         });}
         catch(OperationCanceledException){task=Task.FromCanceled<(LayoutResult,LayoutScore?,string,Native34Solver.SearchProgress)>(new System.Threading.CancellationToken(true));}
         catch(Exception ex){task=Task.FromException<(LayoutResult,LayoutScore?,string,Native34Solver.SearchProgress)>(ex);}
@@ -306,6 +322,7 @@ internal static class SmartArrangeMod
             if (!Lifecycle.IsCurrent(generation)) throw new OperationCanceledException("Mono lifecycle changed before application; candidate discarded.");
             if(stillEligible!=null&&!stillEligible())throw new OperationCanceledException("Batch target closed/rebound or batch disabled; candidate discarded.");
             var solved = task.Result;
+            MonoLog.Msg($"SIA_SOLVER engine={engine} longer={retryLarge} ms={solveMs:F2} fallback={fallback}");
             var result = solved.result;
             notice.CanContinue=solved.progress.CanContinue;
             validatingSnapshot=true;
@@ -322,13 +339,13 @@ internal static class SmartArrangeMod
             }
             if (!result.Complete || result.UsedFallback || comparison <= 0)
             {
-                if(layered)
+                if(request==null)
                 {
                     WriteResult(tx,tx.OriginalPlacements,"kept-original");
                     ArrangeFeedback.Finish(notice,ArrangeOutcome.Unchanged);
                     yield break;
                 }
-                search.Complete(request!,tx.Problem,tx.OriginalPlacements);
+                search.Complete(request,tx.Problem,tx.OriginalPlacements);
                 WriteResult(tx,tx.OriginalPlacements,"kept-original");
                 string reason = result.UsedFallback ? "no-fresh-complete-candidate-original-preserved" : solved.progress.Reason;
                 string detail=", diagnostics=not-collected";
@@ -348,9 +365,9 @@ internal static class SmartArrangeMod
             tx.ApplyArrangement(result.Placements);
             applied=true;error.Stage="post-commit";
             WriteResult(tx,result.Placements,"applied");
-            if(!layered)search.Complete(request!,tx.Problem,result.Placements);
+            if(request!=null)search.Complete(request,tx.Problem,result.Placements);
             int rotations = result.Placements.Count(p => p.Rotated);
-            if(!layered)
+            if(request!=null)
             {
                 string visual=solved.baseline.HasValue?$", visual={VisualSummary(result.Score)}, splitGroups={DeterministicSolver.DescribeSplits(result.Placements)}, native34={solved.Diagnostic}":", diagnostics=not-collected";
                 MonoLog.Msg($"Smart arrange success: mode={DeterministicSolver.DensityMode(tx.Problem)}, occupancy={DeterministicSolver.OccupancyRatio(tx.Problem):P1}, placed={result.Placements.Count}, horizontalExceptions={rotations}, holes={result.Holes}, narrowFragments={result.NarrowFragments}, fallback={result.UsedFallback}{visual}");

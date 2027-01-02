@@ -20,6 +20,8 @@ public static class StartupPrewarm
         {
             cancel.ThrowIfCancellationRequested();
             var p=BuiltIn();
+            _=FastPackRoute.Select(p,true,false,false,cancel);
+            cancel.ThrowIfCancellationRequested();
             using var controller=new BlockSegmentArrangeController();
             _=controller.Arrange(p,Array.Empty<Placement>(),"startup-jit",true,cancel:cancel,cache:false);
             // Exercise both traversal kernels on the same little data set; do
