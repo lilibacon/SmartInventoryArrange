@@ -43,7 +43,7 @@ public sealed class FastPack
     sealed class Group
     {
         public int Id,N,Area,ItemH,Twin=-1,Best,Fewest;public bool Gun,EvenFits;public bool Anchor;public LayoutItem[] Items=null!;public Block[] Blocks=null!,All=null!,Locked=null!;
-        public readonly Stack<Block> Spare=new(),Drops=new();public readonly Dictionary<int,Block> Ways=new();public Block[] Flows=null!;public (int dx,int shift,int pitch)[]? Weave;public Block[] Ones=null!;public Block Two=null!,Owt=null!;public ulong Tops;public int[] Start=null!,Wide=null!,Tall=null!;public long CatMask;public string Shape="";public ulong[][] Masks=null!;
+        public readonly Stack<Block> Spare=new(),Drops=new();public readonly Dictionary<int,Block> Ways=new();public Block[] Flows=null!;public (int dx,int shift,int pitch)[]? Weave;public Block[] Ones=null!;public Block Two=null!,Owt=null!;public ulong Tops;public int[] Start=null!,Wide=null!,Tall=null!;public long CatMask;public string Name="";public string Shape="";public ulong[][] Masks=null!;
     }
     public sealed class Stats{public long Nodes;public int Solutions,Height,Enclosed,Tries,Hmin;public string Why="";}
     readonly LayoutProblem p;readonly int W,PH;readonly ulong full;readonly bool open;readonly ulong[] blocked,occ,box,real,gbox,reach,patch;
@@ -68,7 +68,9 @@ public sealed class FastPack
     public static bool Supports(LayoutProblem p)
     {
         if(p.Items.Count==0||p.Width<1||p.Height<1||p.Width>62||p.Height>62)return false;
-        var kinds=new HashSet<string>(StringComparer.Ordinal);foreach(var i in p.Items)kinds.Add(i.ItemId);return kinds.Count<=62;
+        var kinds=new Dictionary<string,LayoutItem>(StringComparer.Ordinal);HashSet<string>? more=null;
+        foreach(var i in p.Items)if(!kinds.TryGetValue(i.ItemId,out var first))kinds.Add(i.ItemId,i);else if(!Alike(first,i))(more??=new(StringComparer.Ordinal)).Add(i.ItemId+"/"+Poses(i));
+        return kinds.Count+(more?.Count??0)<=62;
     }
     public FastPack(LayoutProblem problem)
     {
@@ -84,9 +86,22 @@ public sealed class FastPack
         {
             int j=i+1;while(j<items.Length&&items[j].ItemId==items[i].ItemId)j++;
             var set=new LayoutItem[j-i];Array.Copy(items,i,set,0,j-i);i=j;
-            var g=Make(set);if(g.Gun)gunKinds.Add(g);else{plain.Add(g);Build(g);}
+            foreach(var part in Outlines(set)){var g=Make(part);g.Name=part.Length==set.Length?set[0].ItemId:set[0].ItemId+"/"+Poses(part[0]);if(g.Gun)gunKinds.Add(g);else{plain.Add(g);Build(g);}}
         }
         GunBound=gunKinds.Count==0?0:GunUnlockBound.Analyze(p).Value;
+    }
+    static bool Alike(LayoutItem a,LayoutItem b)
+    {
+        var x=a.Orientations;var y=b.Orientations;if(ReferenceEquals(x,y))return true;if(x.Count!=y.Count)return false;
+        for(int i=0;i<x.Count;i++)if(x[i].GameOrientation!=y[i].GameOrientation||x[i].Mask.Signature!=y[i].Mask.Signature)return false;return true;
+    }
+    static string Poses(LayoutItem i){string s="";foreach(var o in i.Orientations)s+=o.GameOrientation+":"+o.Mask.Signature+"/";return s;}
+    // The player can mirror a held item, so one kind may come in several outlines. Each is arranged as a kind of its own.
+    static List<LayoutItem[]> Outlines(LayoutItem[] set)
+    {
+        if(Array.TrueForAll(set,i=>Alike(set[0],i)))return new(){set};
+        var by=new SortedDictionary<string,List<LayoutItem>>(StringComparer.Ordinal);foreach(var i in set){string k=Poses(i);if(!by.TryGetValue(k,out var l))by[k]=l=new();l.Add(i);}
+        var r=new List<LayoutItem[]>();foreach(var l in by.Values)r.Add(l.ToArray());return r;
     }
     static ulong[] Bits(ShapeMask m){var r=new ulong[m.Height];foreach(var c in m.Cells)r[c.Y]|=1UL<<c.X;return r;}
     static bool Hit(ulong[] a,int ax,int ay,ulong[] b,int bx,int by)
@@ -310,7 +325,7 @@ public sealed class FastPack
     }
     Group Gun(Group[] kinds)
     {
-        string key="";foreach(var k in kinds)key+=k.Items[0].ItemId+"+";if(gunCache.TryGetValue(key,out var g))return g;
+        string key="";foreach(var k in kinds)key+=k.Name+"+";if(gunCache.TryGetValue(key,out var g))return g;
         var items=new List<LayoutItem>();foreach(var k in kinds)items.AddRange(k.Items);g=Make(items.ToArray());Build(g);gunCache[key]=g;return g;
     }
     bool lean;
@@ -929,12 +944,12 @@ int low=0,limit=(y<<8)|255;for(int k=bx;k<bx+b.W;k++)if(col[k]>low&&col[k]<=limi
     // With no layout yet it looks for one: the less is left over, the better the order.
     const int Unfit=1000000;
     bool flat;// nothing left to improve, so nobody else needs to go on
-    void Anneal(int work)
+    IEnumerable<bool> Anneal(int work)
     {
-        bool seek=!bestAny;int n=groups.Length;if(n<2||!seek&&Perfect(bestKey)){flat=!seek;return;}
+        bool seek=!bestAny;int n=groups.Length;if(n<2||!seek&&Perfect(bestKey)){flat=!seek;yield break;}
         if(seek)
         {
-            foreach(var g in groups)if(g.Blocks.Length==0)return;
+            foreach(var g in groups)if(g.Blocks.Length==0)yield break;
             for(int i=0;i<Keys;i++)bestKey[i]=Unfit;bestKey[0]=p.Items.Count;bx0=new int[n];by0=new int[n];bb0=new Block[n];lowest=hmin;for(int i=0;i<n;i++){bb0[i]=groups[i].Blocks[0];by0[i]=-groups[i].Area;}
         }
         seq=new int[n];seqWas=new int[n];side=new int[n];sideWas=new int[n];pick=new Block[n];pickWas=new Block[n];eye=true;
@@ -952,7 +967,8 @@ int low=0,limit=(y<<8)|255;for(int k=bx;k<bx+b.W;k++)if(col[k]>low&&col[k]<=limi
             if(k==edge)
             {
                 bool gain=bestKey[12]<was;calm=gain?0:calm+1;was=bestKey[12];heat=Hot;known=false;roof=99;
-                if(meet==null||seek?calm>=patience&&!seek:meet.Enough(bestKey[12],seen==told?int.MaxValue:told=seen,Shapely?1:0,patience+(bestKey[7]>hmin?Math.Min(Taller,TallerBy/size)*(bestKey[7]>hmin+1?FarWait:1):0),Math.Min(More,MoreBy/size),token))break;
+                if(meet==null||seek){if(calm>=patience&&!seek)break;}
+                else{meet.Tell(bestKey[12],seen==told?int.MaxValue:told=seen,Shapely?1:0,patience+(bestKey[7]>hmin?Math.Min(Taller,TallerBy/size)*(bestKey[7]>hmin+1?FarWait:1):0),Math.Min(More,MoreBy/size));yield return true;if(meet.Answer)break;}
                 if(gain){Array.Copy(topSeq,seq,n);Array.Copy(topPick,pick,n);Array.Copy(topSide,side,n);now=seen=top;}
                 else
                 {
@@ -981,7 +997,7 @@ int low=0,limit=(y<<8)|255;for(int k=bx;k<bx+b.W;k++)if(col[k]>low&&col[k]<=limi
             // the most that would be accepted is drawn first, so a try can stop as soon as it is over
             int most=now==int.MaxValue?now:now+(int)(heat*Less(Next(1<<16)+1)),e=Try(most);
             if(e<seen){seen=e;Array.Copy(seq,bestSeq,n);Array.Copy(pick,bestPick,n);Array.Copy(side,bestSide,n);if(e<top){top=e;Array.Copy(seq,topSeq,n);Array.Copy(pick,topPick,n);Array.Copy(side,topSide,n);}}
-            if(seek&&bestAny)return;
+            if(seek&&bestAny)yield break;
             if(e<=most&&e<int.MaxValue){now=e;Accept(e);}else if(e<=most){now=e;known=false;}else{Array.Copy(seqWas,seq,n);Array.Copy(pickWas,pick,n);Array.Copy(sideWas,side,n);}
             if(k%BackTo==BackTo-1){Array.Copy(bestSeq,seq,n);Array.Copy(bestPick,pick,n);Array.Copy(bestSide,side,n);now=seen;known=false;}
         }
@@ -1287,49 +1303,91 @@ int low=0,limit=(y<<8)|255;for(int k=bx;k<bx+b.W;k++)if(col[k]>low&&col[k]<=limi
     /// <summary>Runs several independent searches at once and keeps the tidiest result, the first one on a tie. The number of
     /// searches is fixed, so the layout never depends on the machine; fewer cores only take longer.</summary>
     // The copies meet after every round and stop together once the best has stood still for long enough, and longer still while
-    // only one start has reached it. Everyone waits for everyone: the outcome does not depend on timing. The two kinds of
-    // search are scored differently, so each has its own best.
+    // only one start has reached it. No round starts before all have ended the last: the outcome does not depend on timing. The
+    // two kinds of search are scored differently, so each has its own best.
     const int Round=1500,Slow=5000,Wide=300,Some=6,SomeShare=20,MostTries=40000,CellTries=8000000,Calm=1000,MostWait=4,Taller=16,TallerBy=1600,Need=2,Many=10,More=6,MoreBy=500,PolishTries=2000,PolishTurn=1000;
+    // Only the crew's lock guards this; a round is closed when every copy has told its part.
     sealed class Meeting
     {
-        readonly object gate=new();int here,size,turn,calm,wait,extra;bool stop,answer,any;readonly int[] low={int.MaxValue,int.MaxValue},lows={int.MaxValue,int.MaxValue},hits=new int[2];readonly List<(int kind,int round)> told=new();
-        public readonly int[] Best=new int[2];readonly int[] tell=new int[2];readonly int effort;public Meeting(int n,int effort){size=n;this.effort=effort;}
+        int turnWait,calm,extra;bool first=true,any;readonly int[] low={int.MaxValue,int.MaxValue},lows={int.MaxValue,int.MaxValue},hits=new int[2],tell=new int[2];readonly List<(int kind,int round)> told=new();
+        public readonly int[] Best=new int[2];readonly int effort;public bool Stop,Answer;public Meeting(int effort){this.effort=effort;}
         /// <param name="cost">The best this copy has.</param><param name="round">What the start that just ended came to, told once.</param>
-        public bool Enough(int cost,int round,int kind,int patience,int more,CancellationToken cancel)
+        public void Tell(int cost,int round,int kind,int patience,int more)
         {
-            lock(gate)
-            {
-                lows[kind]=Math.Min(lows[kind],cost);told.Add((kind,round));
-                wait=here==0?patience:Math.Max(wait,patience);extra=here==0?more:Math.Max(extra,more);if(++here==size){Close();return answer;}int t=turn;
-                while(turn==t){Monitor.Wait(gate,20);if(turn==t&&cancel.IsCancellationRequested){here--;cancel.ThrowIfCancellationRequested();}}
-                return answer;
-            }
+            lock(told){lows[kind]=Math.Min(lows[kind],cost);told.Add((kind,round));turnWait=first?patience:Math.Max(turnWait,patience);extra=first?more:Math.Max(extra,more);first=false;}
         }
-        public void Leave(bool done){lock(gate){size--;if(done)stop=true;if(here>0&&here==size)Close();}}
         bool Agreed(int kind){int k=effort>1?2:1;return hits[kind]>=Many*k||hits[kind]>=Some*k&&hits[kind]*100>=tell[kind]*SomeShare;}
         bool Sure(int kind)=>low[kind]==int.MaxValue||hits[kind]>=Need;
-        // the answer is fixed here, so that how fast each thread wakes up cannot change what it does next
-        void Close()
+        public void Close()
         {
             // counted only now, when all have spoken: who came first must not matter
             for(int k=0;k<2;k++)if(lows[k]<low[k]){low[k]=lows[k];hits[k]=0;any=true;}foreach(var (kind,round) in told){if(round==int.MaxValue)continue;tell[kind]++;if(round==low[kind])hits[kind]++;}told.Clear();
-            if(any)calm=0;else if(++calm>=(wait+(Sure(0)&&Sure(1)?0:extra))*effort||Agreed(0)&&Agreed(1))stop=true;any=false;Best[0]=low[0];Best[1]=low[1];answer=stop;here=0;turn++;Monitor.PulseAll(gate);
+            if(any)calm=0;else if(++calm>=(turnWait+(Sure(0)&&Sure(1)?0:extra))*effort||Agreed(0)&&Agreed(1))Stop=true;any=false;Best[0]=low[0];Best[1]=low[1];Answer=Stop;first=true;
         }
     }
     Meeting? meet;
-    /// <param name="longer">Up to four times the time; about one box in twenty then looks better.</param>
-    public static FastPack Best(LayoutProblem problem,int copies=8,CancellationToken cancel=default,bool longer=false)
+    /// <summary>Lets other threads help with one <see cref="Best"/>. The caller alone gets it done; each helper only makes it
+    /// quicker, may come at any time, and never changes the layout. This class starts no threads.</summary>
+    public sealed class Crew
     {
-        var all=new FastPack[copies];var failed=new Exception?[copies];var threads=new Thread[copies];var meet=copies>1?new Meeting(copies,longer?4:1):null;
-        void Go(int i){bool ideal=false;try{all[i]=new FastPack(problem){copy=i,meet=meet,effort=longer?4:1};all[i].Result=all[i].Solve(cancel:cancel);ideal=all[i].flat;}catch(Exception e){failed[i]=e;}finally{meet?.Leave(ideal);}}
-        for(int i=1;i<copies;i++){int k=i;threads[i]=new Thread(()=>Go(k)){IsBackground=true,Priority=ThreadPriority.BelowNormal};threads[i].Start();}
-        Go(0);for(int i=1;i<copies;i++)threads[i].Join();
+        readonly object gate=new();Action<int>? step;readonly List<int> open=new();int busy;bool closed,done;Action? turn;
+        /// <summary>How many helpers are worth asking for: one core stays free for the game.</summary>
+        public static int Wanted=>Math.Max(0,Math.Min(8,Environment.ProcessorCount-1)-1);
+        /// <summary>Works until the job is done. Goes away by itself when no job turns up.</summary>
+        public void Help(CancellationToken cancel=default){int idle=0;Work(()=>closed||cancel.IsCancellationRequested||step==null&&++idle>100);}
+        /// <summary>Sends the helpers away, also those still to come; a job under way is then finished by its caller alone.
+        /// Call it on every path, also when no job was started.</summary>
+        public void Close(){lock(gate){closed=true;Monitor.PulseAll(gate);}}
+        internal void Run(int copies,Action<int> step,Action turn){lock(gate){if(this.step!=null)throw new InvalidOperationException("A crew works once.");this.turn=turn;for(int i=copies-1;i>=0;i--)open.Add(i);this.step=step;Monitor.PulseAll(gate);}Work(null);}
+        internal void Again(int copy){lock(gate)next.Add(copy);}
+        readonly List<int> next=new();
+        // the caller stays until every copy has ended, so nobody is left at work behind its back
+        void Work(Func<bool>? leave)
+        {
+            for(;;)
+            {
+                int i;
+                lock(gate)
+                {
+                    while(open.Count==0||step==null){if(done||leave!=null&&leave())return;Monitor.Wait(gate,20);}
+                    if(leave!=null&&leave())return;i=open[open.Count-1];open.RemoveAt(open.Count-1);busy++;
+                }
+                step!(i);
+                lock(gate)
+                {
+                    if(--busy>0||open.Count>0)continue;
+                    if(next.Count==0){done=true;Monitor.PulseAll(gate);return;}
+                    turn!();next.Sort();for(int k=next.Count-1;k>=0;k--)open.Add(next[k]);next.Clear();Monitor.PulseAll(gate);
+                }
+            }
+        }
+    }
+    /// <param name="longer">Up to four times the time; about one box in twenty then looks better.</param>
+    /// <param name="crew">Helpers on other threads, if there are any.</param>
+    public static FastPack Best(LayoutProblem problem,int copies=8,CancellationToken cancel=default,bool longer=false,Crew? crew=null)
+    {
+        var all=new FastPack[copies];var failed=new Exception?[copies];var at=new IEnumerator<bool>?[copies];var meet=copies>1?new Meeting(longer?4:1):null;crew??=new Crew();
+        // one round of one copy
+        void Step(int i)
+        {
+            try
+            {
+                if(at[i]==null){all[i]=new FastPack(problem){copy=i,meet=meet,effort=longer?4:1};at[i]=all[i].Steps(cancel:cancel).GetEnumerator();}
+                if(at[i]!.MoveNext()){crew.Again(i);return;}
+                if(all[i].flat&&meet!=null)lock(crew)meet.Stop=true;
+            }
+            catch(Exception e){failed[i]=e;}
+        }
+        crew.Run(copies,Step,()=>meet?.Close());
         cancel.ThrowIfCancellationRequested();foreach(var e in failed)if(e!=null)throw new InvalidOperationException("search failed",e);
         var best=all[0];for(int i=1;i<copies;i++)if(all[i].Result!=null&&(best.Result==null||best.Cmp(all[i].bestKey,best.bestKey)<0))best=all[i];return best;
     }
+    /// <summary>One search on its own.</summary>
+    public Placement[]? Solve(long unit=100,long findSteps=60000,long lowerSteps=24000,long improveSteps=10000,int perRun=30,int work=500000,CancellationToken cancel=default)
+    {foreach(var _ in Steps(unit,findSteps,lowerSteps,improveSteps,perRun,work,cancel)){}return Result;}
     public Placement[]? Result;int copy,effort=1;
     /// <summary>Null when no legal layout was found within the step budget; the caller then keeps its current engine.</summary>
-    public Placement[]? Solve(long unit=100,long findSteps=60000,long lowerSteps=24000,long improveSteps=10000,int perRun=30,int work=500000,CancellationToken cancel=default)
+    IEnumerable<bool> Steps(long unit=100,long findSteps=60000,long lowerSteps=24000,long improveSteps=10000,int perRun=30,int work=500000,CancellationToken cancel=default)
     {
         token=cancel;if(Shapely){zoneCost=0;seamCost=cutCost=6;nookCost=3;}
         area=0;foreach(var i in p.Items)area+=i.Area;caps=new int[PH+1];hmin=0;for(int y=0;y<PH;y++)caps[y+1]=caps[y]+W-Pop(blocked[y]);
@@ -1342,14 +1400,14 @@ int low=0,limit=(y<<8)|255;for(int k=bx;k<bx+b.W;k++)if(col[k]>low&&col[k]<=limi
             for(int v=0;v<4;v++)
             {
                 var made=Plan(v);var guns=new Group[made.Count];string sig="";int single=0;bool ok=true;
-                var names=new List<string>();for(int i=0;i<guns.Length;i++){guns[i]=Gun(made[i]);single+=guns[i].Best;if(guns[i].All.Length==0)ok=false;string q="";foreach(var k in made[i])q+=k.Items[0].ItemId+"+";names.Add(q);}
+                var names=new List<string>();for(int i=0;i<guns.Length;i++){guns[i]=Gun(made[i]);single+=guns[i].Best;if(guns[i].All.Length==0)ok=false;string q="";foreach(var k in made[i])q+=k.Name+"+";names.Add(q);}
                 names.Sort(string.CompareOrdinal);sig=string.Join(";",names);if(ok&&seen.Add(sig))plans.Add((guns,true,single));
             }
             // most gun pairs first; pairs are given up only when nothing fits
             var order=new List<(Group[] G,bool Locked,int Single)>();foreach(var a in plans){int i=order.Count;while(i>0&&order[i-1].Single>a.Single)i--;order.Insert(i,a);}
             foreach(var a in plans)order.Add((a.G,false,a.Single+100));plans=order;
         }
-        if(plans.Count==0){Info.Why="none";return null;}// so many guns that no grouping of them fits the box
+        if(plans.Count==0){Info.Why="none";yield break;}// so many guns that no grouping of them fits the box
         int[] budgets={0,1,3,8,20,999};int round=0;int own=copy*13,t=own,bestPlan=-1,bestE=0;long spent=0;want=perRun;
         // 1. any layout: short tries, growing, lowest height first
         for(int go=0;go<2&&!bestAny;go++)
@@ -1372,8 +1430,8 @@ int low=0,limit=(y<<8)|255;for(int k=bx;k<bx+b.W;k++)if(col[k]>low&&col[k]<=limi
             // last resort: the whole box, and kinds may bend around corners
             HL=PH;for(int i=0;i<plans.Count&&!bestAny;i++){Use(plans[i].G,plans[i].Locked);for(int k=0;k<12&&!bestAny;k++){levelAny=false;Corner(k,0,true);if(levelAny){Keep();bestPlan=i;bestE=Math.Min(20,bestKey[3]);}}}
         }
-        seed=2463534242u+(uint)copy*77747u;for(int i=0;i<plans.Count&&!bestAny;i++){Use(plans[i].G,plans[i].Locked);Anneal(work/plans.Count);if(bestAny){bestPlan=i;bestE=Math.Min(20,bestKey[3]);}}eye=false;
-        if(!bestAny){Info.Why="none";return null;}
+        seed=2463534242u+(uint)copy*77747u;for(int i=0;i<plans.Count&&!bestAny;i++){Use(plans[i].G,plans[i].Locked);foreach(var _ in Anneal(work/plans.Count))yield return true;if(bestAny){bestPlan=i;bestE=Math.Min(20,bestKey[3]);}}eye=false;
+        if(!bestAny){Info.Why="none";yield break;}
         // 2. lower, fewer single guns, fewer holes
         spent=0;int turnC=own;bool settled=false;
         for(long step=unit*2;spent<lowerSteps&&!settled;step*=2)
@@ -1409,7 +1467,7 @@ int low=0,limit=(y<<8)|255;for(int k=bx;k<bx+b.W;k++)if(col[k]>low&&col[k]<=limi
             else if(Run(go*5+go/4&31,bestE,caps[HL]-area,step)&&aim==2&&found<want){if(HL>lowest||HL==PH)whole|=2;else whole|=1;if(whole==3||whole==2&&ties.Count==1)turn=999;}
             spent+=Info.Nodes-b+20;if(Cmp(levelKey,bestKey)<0){Keep();bestPlan=i;}if(++turn>4000)break;
         }
-        if(using_!=bestPlan)Use(plans[bestPlan].G,plans[bestPlan].Locked);Anneal(work*effort);Gather();
-        Info.Height=bestKey[1];Info.Enclosed=bestKey[3];return Output();
+        if(using_!=bestPlan)Use(plans[bestPlan].G,plans[bestPlan].Locked);foreach(var _ in Anneal(work*effort))yield return true;Gather();
+        Info.Height=bestKey[1];Info.Enclosed=bestKey[3];Result=Output();
     }
 }

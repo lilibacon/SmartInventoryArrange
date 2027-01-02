@@ -183,6 +183,18 @@ internal static class SmartArrangeMod
         });
     }
 
+    // Main thread only, like every other request to the game's scheduler. A helper that
+    // never starts, starts late or is refused costs time, not the result.
+    private static void AskForHelp(PostInsertArrange.Job? automatic,FastPack.Crew crew,Task solve)
+    {
+        try
+        {
+            for(int i=0;i<FastPack.Crew.Wanted&&!solve.IsCompleted;i++)
+                _=ArrangeWork(automatic,token=>{crew.Help(token);return true;});
+        }
+        catch(Exception ex){crew.Close();MonoLog.Warning("FastPack helpers skipped: "+ex.Message);}
+    }
+
     private static IEnumerator SolveAndApply(InventoryTransaction tx,long generation,Func<bool>? stillEligible,ArrangeNotice notice,SortErrorRecord error,ArrangeUndo.Group? undoGroup,GlobalArrangeController search,PostInsertArrange.Job? automatic)
     {
         try
@@ -214,6 +226,8 @@ internal static class SmartArrangeMod
         // Snapshot the setting on the main thread, including native fallback pages.
         bool retryLarge=tx.DefaultOrientation&&SettingsRuntime.RetryLarge;
         string engine="native",fallback="none";
+        // Optional helpers for FastPack. The layout is the same with any number of them.
+        var crew=tx.DefaultOrientation?new FastPack.Crew():null;
         double solveMs=0;
         var watch=automatic==null?null:new InventoryTransaction.PostInsertSnapshot(tx);
         void StopIfChanged()
@@ -267,7 +281,9 @@ internal static class SmartArrangeMod
         {
 
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            var route=FastPackRoute.Select(tx.Problem,tx.DefaultOrientation,afterInsert,retryLarge,token);
+            FastPackRoute route;
+            try{route=FastPackRoute.Select(tx.Problem,tx.DefaultOrientation,afterInsert,retryLarge,token,crew);}
+            finally{crew?.Close();}
             token.ThrowIfCancellationRequested();
             fallback=route.Reason;
             if(route.Layout is {} fast)
@@ -307,6 +323,7 @@ internal static class SmartArrangeMod
         catch(Exception ex){task=Task.FromException<(LayoutResult,LayoutScore?,string,Native34Solver.SearchProgress)>(ex);}
 
         Track(task);
+        if(crew!=null)AskForHelp(automatic,crew,task);
         while (!task.IsCompleted){yield return null;if(automatic!=null)StopIfChanged();}
         Track(null);
 

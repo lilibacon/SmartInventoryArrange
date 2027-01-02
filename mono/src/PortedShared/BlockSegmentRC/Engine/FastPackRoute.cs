@@ -5,12 +5,12 @@ namespace SmartInventoryArrange.Core;
 internal readonly record struct FastPackRoute(LayoutResult? Layout,bool Layered,string Reason)
 {
     internal static FastPackRoute Select(LayoutProblem problem,bool defaultOrientation,
-        bool afterInsert,bool longer,CancellationToken cancel)
+        bool afterInsert,bool longer,CancellationToken cancel,FastPack.Crew? crew=null)
     {
         cancel.ThrowIfCancellationRequested();
         if(!defaultOrientation)return new(null,false,"orientation");
         if(!FastPack.Supports(problem))return Legacy(problem,afterInsert,"unsupported");
-        var candidate=FastPack.Best(problem,cancel:cancel,longer:longer);
+        var candidate=FastPack.Best(problem,cancel:cancel,longer:longer,crew:crew);
         cancel.ThrowIfCancellationRequested();
         return Admit(problem,afterInsert,candidate.Result,candidate.GunBound);
     }

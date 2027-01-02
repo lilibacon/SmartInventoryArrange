@@ -82,4 +82,27 @@ using var old=new BlockSegmentArrangeController();
 var fallback=old.Arrange(tight,seed,"synthetic",true,routeGunsToCanonical63:true);
 Check(fallback.Applicable&&Native34Solver.ValidateLayout(tight,fallback.Placements),"legacy recovery");
 Miss(FastPackRoute.Select(tight,true,true,false,default),"no-layout",false);
-Console.WriteLine($"FASTPACK PASS fallback=orientation,unsupported,no-layout,geometry,gun-bound cancel=2 modes=2 split=True hangMs={watch.Elapsed.TotalMilliseconds:F2} legacy={fallback.Path}");
+// The player can mirror a held item, so one kind may come in two outlines.
+static ShapeMask Mirror(ShapeMask m)=>new(m.Cells.Select(c=>new Cell(m.Width-1-c.X,c.Y)));
+var bent=new ShapeMask(Rect(4,1).Cells.Append(new Cell(0,1)));
+var mixed=new List<LayoutItem>();
+for(int i=0;i<4;i++)mixed.Add(Piece(i,"G",i%2==0?bent:Mirror(bent),gun:true));
+for(int i=4;i<8;i++)mixed.Add(Piece(i,"L",i%2==0?bent:Mirror(bent)));
+var mirrored=Box(12,12,mixed.ToArray());
+var both=FastPackRoute.Select(mirrored,true,false,false,default);
+Check(both.Layout!=null&&Native34Solver.ValidateLayout(mirrored,both.Layout.Placements),"mirrored items of one kind: "+both.Reason);
+
+// Helpers only save time: none, late, or sent away in the middle, the layout is the same.
+foreach(int helpers in new[]{1,3,7})
+{
+    var crew=new FastPack.Crew();
+    var work=Enumerable.Range(0,helpers).Select(i=>Task.Run(()=>{Thread.Sleep(i*5);crew.Help();})).ToArray();
+    if(helpers==3)_=Task.Run(()=>{Thread.Sleep(8);crew.Close();});
+    var route=FastPackRoute.Select(mirrored,true,false,true,default,crew);
+    Check(route.Layout!=null&&Native34Solver.SameLayout(route.Layout.Placements,
+        FastPackRoute.Select(mirrored,true,false,true,default).Layout!.Placements),"helpers="+helpers);
+    Check(Task.WaitAll(work,2000),"helpers left");
+}
+var unused=new FastPack.Crew();var waiting=Task.Run(()=>unused.Help());unused.Close();
+Check(waiting.Wait(1000),"helper of an unused crew left");
+Console.WriteLine($"FASTPACK PASS mirrored=True helpers=1,3,7 fallback=orientation,unsupported,no-layout,geometry,gun-bound cancel=2 modes=2 split=True hangMs={watch.Elapsed.TotalMilliseconds:F2} legacy={fallback.Path}");
