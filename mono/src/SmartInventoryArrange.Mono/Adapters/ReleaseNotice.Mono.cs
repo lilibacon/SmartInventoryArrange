@@ -3,7 +3,7 @@ namespace SmartInventoryArrange;
 
 internal static class ReleaseNotice
 {
-    internal const string MarkerFile="release-notice-retry-31791-v1.txt";
+    internal const string MarkerFile="release-notice-fastpack-31793-v1.txt";
     private const double ReadThreshold=5,HoverSeconds=2,MaxLifetime=60;
     private static bool _loaded,_seen,_pending,_active,_painted,_mousePressed,_replay,_markerAttempted;
     private static double _duration,_remaining,_visible,_deadline,_lastNow=-1;
@@ -49,9 +49,9 @@ internal static class ReleaseNotice
         return text;
     }
 
-    private static string Text()=>GameLanguage.Russian?"Новая экспериментальная настройка:"+(char)10+" нажмите F6 и в разделе «Сортировка» включите «Дольше искать решение для большого хранилища» под пунктом «Не вращать предметы: исходная ориентация». "+(char)10+"Если при сортировке большого хранилища обычный поиск исчерпает лимит, мод попробует ещё раз. Предметы могут разместиться аккуратнее, но иногда поиск займёт чуть больше времени без изменения результата. По умолчанию выключено.":
-            GameLanguage.Chinese?"新增实验选项："+(char)10+"按 F6，在「整理」里打开「物品不旋转，保持原版方向」下面的「大仓库没算好时多算一会儿」。"+(char)10+"整理大仓库时，如果普通计算算不完，会再多算一次：可能摆得更整齐，也可能多花一点时间、结果不变。默认关闭。":
-            "New experimental option:"+(char)10+" press F6 and, under Arrange, turn on Search longer when a large container isn't solved (below Do not rotate items; keep vanilla orientation). "+(char)10+"When arranging a large container, if the normal search runs out, the mod tries once more: the layout may get tidier, or it may take a little longer with the same result. Off by default.";
+    private static string Text()=>GameLanguage.Russian?"i've completely solved jepa"+(char)10+" (ну, почти: сортировку.) Это большое обновление: алгоритм раскладки полностью переписан. Раскладка аккуратнее, чем раньше, а сортировка после помещения предметов быстрее. "+(char)10+"Для нового алгоритма включите «Не вращать предметы: исходная ориентация»: нажмите F6, раздел «Сортировка».":
+            GameLanguage.Chinese?"i've completely solved jepa"+(char)10+"（其实是整理）这是一次大更新：求解器全部重写，整齐度和放入后整理的速度都超过以前。"+(char)10+"打开「物品不旋转，保持原版方向」才会用上新求解器，按 F6 在「整理」里设置。":
+            "i've completely solved jepa"+(char)10+" (well, arranging.) This is a major update: the solver has been rewritten from scratch. Layouts are tidier than before, and arranging after putting items in is faster. "+(char)10+"The new solver needs Do not rotate items; keep vanilla orientation: press F6 and look under Arrange.";
 
     internal static void Painted(Rect panel,Rect close){_painted=true;_lastPaintFrame=Time.frameCount;_panel=panel;_close=close;_width=Screen.width;_height=Screen.height;}
     internal static void FocusChanged(){_blockedFrame=-1;_finger=null;_mousePressed=false;Suspend();}
