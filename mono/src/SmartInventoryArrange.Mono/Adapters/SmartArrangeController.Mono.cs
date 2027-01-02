@@ -326,6 +326,8 @@ internal static class SmartArrangeMod
         if(crew!=null)AskForHelp(automatic,crew,task);
         while (!task.IsCompleted){yield return null;if(automatic!=null)StopIfChanged();}
         Track(null);
+        // The answer may be ready before the player's quiet time is over.
+        while(automatic!=null&&task.Status==TaskStatus.RanToCompletion&&PostInsertArrange.TooEarly(automatic)){yield return null;StopIfChanged();}
 
 
         try

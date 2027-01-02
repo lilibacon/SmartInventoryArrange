@@ -382,6 +382,41 @@ public static class PostInsertArrangeChecks
             }
             Check(differences.Count==0,"manual/no-gun parity or first-upload gun route mismatch: "+string.Join(", ",differences));
 
+            // One frame as the game runs it, on the real clock.
+            void Step(Func<bool> until,double seconds,string why)
+            {
+                double end=SmartInsertFeedback.Now+seconds;
+                while(!until())
+                {
+                    if(SmartInsertFeedback.Now>=end)throw new Exception(why);
+                    PostInsertArrange.Tick(SmartInsertFeedback.Now);
+                    foreach(var job in MelonCoroutines.Jobs.ToArray())if(!job.MoveNext())MelonCoroutines.Jobs.Remove(job);
+                    Thread.Sleep(2);
+                }
+            }
+            {
+                Reset();SettingsRuntime.SetDefaultOrientation(true);
+                var (source,target,incoming)=Scenario(true);var another=Item("tool",1,1);source.Add(another);
+                Drop(incoming,()=>Transfer(target,incoming));
+                Step(()=>PostInsertArrange.Active,5,"arranging starts after a drop");
+                ItemMouseDragHandler.current=new(){currentItem=another,IsDraggingItem=true};
+                Step(()=>!PostInsertArrange.Active,5,"attempt ends while an item is held");
+                Check(target.Validations==0&&PostInsertArrange.PendingCount==1,"picking an item up keeps the container waiting");
+                ItemMouseDragHandler.current=null;
+                Step(()=>target.Validations==1,5,"container is arranged once the hand is empty");
+
+                Reset();SettingsRuntime.SetDefaultOrientation(true);
+                (source,target,incoming)=Scenario(true);another=Item("tool",1,1);source.Add(another);
+                void Quick(GameItem item,int x){var g=PostInsertArrange.Begin(item,true);Transfer(target,item,x);PostInsertArrange.Finish(g,true);}
+                Quick(incoming,5);double first=SmartInsertFeedback.Now;
+                Step(()=>SmartInsertFeedback.Now>first+.3,5,"quiet time runs");
+                Check(target.Validations==0,"a finished search waits for the quiet time");
+                Quick(another,3);
+                Step(()=>target.Validations==1,5,"quick deposits are arranged");
+                Step(()=>!PostInsertArrange.Active&&PostInsertArrange.PendingCount==0,5,"queue is empty");
+                Check(target.Validations==1,"quick deposits end in one arrangement");
+            }
+
             Reset();SettingsRuntime.Gui!.Activate(SettingsAction.AfterInsert);
             Check(!SettingsRuntime.ArrangeAfterInsert&&ModHelper.GetConfig(MonoDiagnostics.ModId).Saved["ArrangeAfterSuccessfulInsert"]=="False","F6 saves opt-in");
             foreach(var (code,label) in new[]{("zh-Hans","放入后自动整理"),("en","Arrange after putting items in"),("ru","Сортировать после помещения предметов")})

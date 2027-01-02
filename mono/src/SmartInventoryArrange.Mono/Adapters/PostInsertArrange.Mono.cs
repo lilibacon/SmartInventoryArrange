@@ -13,11 +13,14 @@ namespace SmartInventoryArrange;
 internal static class PostInsertArrange
 {
     private const double QuietSeconds=.4, MaxWaitSeconds=15;
+    // Quick clicks follow each other within the quiet time, so they still end in one arrangement and one undo step.
+    // Two drags never do. The work starts earlier than that; only applying the result waits for the whole quiet time.
+    private const double DragQuietSeconds=.2, QuickStartSeconds=.2, DragStartSeconds=.1;
     private const int MaxPending=32;
     private static readonly Dictionary<IntPtr,Pending> Queue=new();
     [ThreadStatic] private static Gesture? _gesture;
     private static Job? _active;
-    private static double _lastDeposit;
+    private static double _startAt,_applyAt;
     private static int _applied,_restricted;
     private static ArrangeUndo.Group? _undoGroup;
     internal static bool Applying {get;set;}
@@ -32,7 +35,7 @@ internal static class PostInsertArrange
         internal readonly HashSet<IntPtr> Items=new();
         internal readonly Dictionary<IntPtr,GameGridInventory> Accepted=new();
         internal readonly long Generation=SmartArrangeMod.Lifecycle.Generation;
-        internal bool RoomMaking;
+        internal bool RoomMaking,Quick;
     }
     internal sealed class Job
     {
@@ -47,7 +50,7 @@ internal static class PostInsertArrange
         private readonly CancellationTokenSource _superseded=new();
         internal CancellationToken StopToken=>_superseded.Token;
         internal Task? Worker;
-        internal bool Cancelled,Finished,WaitRequested,ResumeAfterRouting;
+        internal bool Cancelled,Finished,WaitRequested,ResumeAfterRouting,Interrupted;
         internal ArrangeOutcome Outcome;
         internal int RestrictedCount;
         internal Job(GameGridInventory grid,GameItem? owner,long generation,InsertUndo? routeUndo=null,bool suppressUndo=false){Grid=grid;Owner=owner;Generation=generation;RouteUndo=routeUndo;SuppressUndo=suppressUndo;}
@@ -65,10 +68,10 @@ internal static class PostInsertArrange
     }
     internal sealed record Acceptance(Gesture Gesture,GameItem Item,GameInventory? Source,int Before,GameGridInventory Grid,GameItem? Receiver,int ReceiverBefore);
 
-    internal static Gesture? Begin(GameItem? item)
+    internal static Gesture? Begin(GameItem? item,bool quick=false)
     {
         if(!Observing||_gesture!=null||item==null)return null;
-        try{var g=new Gesture();g.Items.Add(NativeIdentity.Of(item));return _gesture=g;}
+        try{var g=new Gesture{Quick=quick};g.Items.Add(NativeIdentity.Of(item));return _gesture=g;}
         catch(Exception ex){SortErrorRecord.External("post-insert-gesture-start",ex,true);return null;}
     }
     internal static Gesture? BeginGroup(IEnumerable items)
@@ -87,7 +90,7 @@ internal static class PostInsertArrange
         if(gesture==null||!ReferenceEquals(gesture,_gesture))return;
         _gesture=null;
         if(!success||gesture.RoomMaking||!Observing||!SmartArrangeMod.Lifecycle.IsCurrent(gesture.Generation))return;
-        EnqueueReceived(gesture.Accepted,gesture.Generation);
+        EnqueueReceived(gesture.Accepted,gesture.Generation,drag:!gesture.Quick);
     }
     internal static void RoutedReceipt(GameGridInventory grid,long generation,InsertUndo? undo=null,bool suppressUndo=false)
     {
@@ -95,16 +98,16 @@ internal static class PostInsertArrange
         if(ReferenceEquals(_active?.Grid,grid))_active!.Cancel();
         EnqueueReceived(new[]{new KeyValuePair<IntPtr,GameGridInventory>(NativeIdentity.Of(grid),grid)},generation,undo,suppressUndo);
     }
-    private static void EnqueueReceived(IEnumerable<KeyValuePair<IntPtr,GameGridInventory>> accepted,long generation,InsertUndo? undo=null,bool suppressUndo=false)
+    private static void EnqueueReceived(IEnumerable<KeyValuePair<IntPtr,GameGridInventory>> accepted,long generation,InsertUndo? undo=null,bool suppressUndo=false,bool drag=false)
     {
-        double now=SmartInsertFeedback.Now;
+        double now=SmartInsertFeedback.Now,start=now+(drag?DragStartSeconds:QuickStartSeconds);
         foreach(var entry in accepted)
         {
             var grid=entry.Value;
             if(!AllowsScope(grid))continue;
             if(Queue.Count>=MaxPending&&!Queue.ContainsKey(entry.Key))break;
-            Queue[entry.Key]=new(grid,grid.GetParentItem(),generation,now+QuietSeconds,now+MaxWaitSeconds,PostInsertScopes.ShouldWait(grid),undo,suppressUndo);
-            _lastDeposit=now;
+            Queue[entry.Key]=new(grid,grid.GetParentItem(),generation,start,now+MaxWaitSeconds,PostInsertScopes.ShouldWait(grid),undo,suppressUndo);
+            _startAt=start;_applyAt=now+(drag?DragQuietSeconds:QuietSeconds);
         }
     }
     internal static void SuspendForRouting()
@@ -165,12 +168,16 @@ internal static class PostInsertArrange
         ItemMouseDragHandler.current?.IsDraggingItem!=true&&ItemMultiSelectHandler.current?.IsGroupDragging!=true&&
         !SmartArrangeMod.Busy&&!ArrangeUndo.Running&&!ArrangeUndo.NativeSorting&&SmartInsertController.PendingCount==0&&OpenInventoryBatch.PendingCount==0;
     private static bool Ready(GameGridInventory grid)=>grid.handler!=null&&ReferenceEquals(grid.handler.element,grid);
+    private static bool Dragging=>ItemMouseDragHandler.current?.IsDraggingItem==true||ItemMultiSelectHandler.current?.IsGroupDragging==true;
+    internal static bool TooEarly(Job job)=>!job.Cancelled&&SmartInsertFeedback.Now<_applyAt;
     internal static bool Eligible(Job job)
     {
         bool eligible=SettingsRuntime.ArrangeAfterInsert&&!job.Cancelled&&AllowsScope(job.Grid)&&
             SmartArrangeMod.Lifecycle.IsCurrent(job.Generation)&&Idle&&Ready(job.Grid)&&
             ReferenceEquals(job.Grid.GetParentItem(),job.Owner)&&job.Preserve==SettingsRuntime.ShortcutPreserve&&
             job.Keep==SmartArrangeMod.ShouldKeepContainers(job.Preserve);
+        // Picking something up ends this attempt, not the deposit: arrange once the hand is empty again.
+        if(!eligible&&!job.Cancelled&&Dragging)job.Interrupted=true;
         if(eligible&&PostInsertScopes.ShouldWait(job.Grid)){job.WaitRequested=true;return false;}
         return eligible;
     }
@@ -193,9 +200,10 @@ internal static class PostInsertArrange
             job.DisposeCompleted();_active=null;
             // Reopening a container during search cancels the stale plan, not
             // its pending deposit. Re-capture once the container closes again.
-            if((job.WaitRequested&&!job.Cancelled||job.ResumeAfterRouting)&&SettingsRuntime.ArrangeAfterInsert&&AllowsScope(job.Grid)&&
+            bool again=job.WaitRequested||job.Interrupted&&job.Outcome is not (ArrangeOutcome.Applied or ArrangeOutcome.Unchanged);
+            if((again&&!job.Cancelled||job.ResumeAfterRouting)&&SettingsRuntime.ArrangeAfterInsert&&AllowsScope(job.Grid)&&
                 SmartArrangeMod.Lifecycle.IsCurrent(job.Generation)&&ReferenceEquals(job.Grid.GetParentItem(),job.Owner))
-                Queue.TryAdd(NativeIdentity.Of(job.Grid),new(job.Grid,job.Owner,job.Generation,now+QuietSeconds,now+MaxWaitSeconds,PostInsertScopes.ShouldWait(job.Grid),job.RouteUndo,job.SuppressUndo));
+                Queue.TryAdd(NativeIdentity.Of(job.Grid),new(job.Grid,job.Owner,job.Generation,now+QuickStartSeconds,now+MaxWaitSeconds,PostInsertScopes.ShouldWait(job.Grid),job.RouteUndo,job.SuppressUndo));
             if(!job.Cancelled&&SmartArrangeMod.Lifecycle.IsCurrent(job.Generation))
             {
                 if(job.Outcome==ArrangeOutcome.Applied)_applied++;
@@ -206,7 +214,7 @@ internal static class PostInsertArrange
         if(Queue.Count==0&&_applied==0&&_restricted==0){_undoGroup=null;return;}
         // Quiet time is only a debounce gate. While the native gesture is
         // still open there can be more accepted items on this same page.
-        if(_gesture!=null||!Idle||now<_lastDeposit+QuietSeconds)return;
+        if(_gesture!=null||!Idle||now<_startAt)return;
         if(Queue.Count>0)
         {
             foreach(var pair in Queue.ToArray())
@@ -333,7 +341,7 @@ internal static class PostInsertQuickGesture
     private static void Prefix(GameItem? ___currentItem,bool ___isQuickTransfer,bool __runOriginal,out PostInsertArrange.Gesture? __state)
     {
         __state=null;
-        try{if(__runOriginal&&___isQuickTransfer&&___currentItem!=null&&SmartArrangeMod.Lifecycle.Enabled)__state=PostInsertArrange.Begin(___currentItem);}
+        try{if(__runOriginal&&___isQuickTransfer&&___currentItem!=null&&SmartArrangeMod.Lifecycle.Enabled)__state=PostInsertArrange.Begin(___currentItem,true);}
         catch(Exception ex){InputRecovery.PatchFault("post-insert-quick",ex);}
     }
     private static void Finalizer(PostInsertArrange.Gesture? __state,Exception? __exception)
