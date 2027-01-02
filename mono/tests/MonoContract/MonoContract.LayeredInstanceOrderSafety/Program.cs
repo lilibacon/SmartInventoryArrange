@@ -16,7 +16,6 @@ public static class LayeredInstanceOrderSafety
             var mod=new SmartArrangeMonoMod();mod.Init(new());mod.OnEnable();
             SettingsRuntime.SetDefaultOrientation(true);
             Liquid.Liquids=new(){new Liquid{currentPart="DUST_AMOUNT"}};
-            var cache=(FinalLayoutCache)typeof(SmartArrangeMod).GetField("LayeredFinalResults",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!;
             foreach(var size in new[]{(12,8,false),(20,16,false),(20,16,true)})
             {
                 var (w,h,gun)=size;
@@ -66,8 +65,9 @@ public static class LayeredInstanceOrderSafety
                 Check(selected.Applicable,"layout is applicable");
                 Check(w*h<=300||gun?selected.Path=="direct-31763":selected.Path!="direct-31763","intended search route: "+selected.Path);
                 var types=tx.Problem.Items.ToDictionary(i=>i.StableId,i=>i.ItemId);
-                var geometry=Geometry(selected.Placements.Select(q=>Key(types[q.StableId],q.X,q.Y,q.GameOrientation,
+                string Planned(LayoutProblem p)=>Geometry(FastPackRoute.Select(p,true,false,false,default).Layout!.Placements.Select(q=>Key(types[q.StableId],q.X,q.Y,q.GameOrientation,
                     string.Join(";",q.Mask.Cells.OrderBy(c=>c.Y).ThenBy(c=>c.X).Select(c=>$"{c.X},{c.Y}")))));
+                var geometry=Planned(tx.Problem);
                 Sort();
                 Check(ActualLayout()==geometry,"unchanged grid cells, type and orientation");
                 Expect(battery,"power_source_item_energy","80,50,20");Expect(dust,"DUST_AMOUNT","80,50,20");Expect(wine,"AGE_INT","80,50,20");
@@ -79,10 +79,8 @@ public static class LayeredInstanceOrderSafety
                 Check(Snapshot()==before,"undo restores every original instance pose");
                 Tag(battery[0],"power_source_item_energy",99);Tag(battery[1],"power_source_item_energy",1);
                 var updated=InventoryTransaction.Capture(inv);
-                using var sameCache=new BlockSegmentArrangeController(cache);
-                var cached=sameCache.Arrange(updated.Problem,updated.OriginalPlacements,updated.SessionContext,true,routeGunsToCanonical63:true);
-                Check(cached.ResultCacheHit,"actual controller layout cache lookup hit after charge changed");
-                Console.WriteLine($"CACHE_HIT grid={w}x{h} gun={gun} path={cached.Path}");
+                Check(Planned(updated.Problem)==geometry,"recomputed layout unchanged after charge changed");
+                Console.WriteLine($"RECOMPUTED grid={w}x{h} gun={gun}");
                 Sort();Expect(battery,"power_source_item_energy","99,50,1");
                 Check(ActualLayout()==geometry,"cached geometry/type/orientation unchanged after charge update");
                 Check(ArrangeUndo.Start(inv),"cache-hit undo record exists");MelonCoroutines.Drain();

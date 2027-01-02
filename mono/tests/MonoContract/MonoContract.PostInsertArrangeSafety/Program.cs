@@ -361,7 +361,7 @@ public static class PostInsertArrangeChecks
                         SmartArrangeMod.Run(grid,row.Fixed);MelonCoroutines.Drain();
                         Check(ArrangeFeedback.CurrentNotice?.Outcome==ArrangeOutcome.Applied,"paired manual succeeds "+row.Name);
                     }
-                    bool layered=Requests()==0&&MelonLogger.Lines.Any(l=>l.StartsWith("Smart arrange search complete:",StringComparison.Ordinal));
+                    bool layered=MelonLogger.Lines.Any(l=>l.Contains("SIA_SOLVER engine=FastPack ",StringComparison.Ordinal));
                     string output=Pose(grid);
                     Check(output!=input&&grid.Validations==1,"paired arrangement commits once "+row.Name);
                     Check(grid.childItems.All(item=>grid.CheckInventorySlotStillValid(item,item.modifiedShape,item.modifiedState)),
@@ -376,9 +376,9 @@ public static class PostInsertArrangeChecks
                 var manualResult=Compare(false);var automaticResult=Compare(true);
                 Check(manualResult.Input==automaticResult.Input,"same post-deposit snapshot "+row.Name);
                 bool samePose=manualResult.Output==automaticResult.Output;
-                bool sameRoute=manualResult.Layered==row.Layered&&automaticResult.Layered==(row.Layered&&!row.Gun);
-                Console.WriteLine($"PARITY scenario={row.Name} manual={(manualResult.Layered?"layered":"legacy")} automatic={(automaticResult.Layered?"layered":"legacy")} samePose={samePose} fixed={row.Fixed}");
-                if((!row.Gun&&!samePose)||!sameRoute)differences.Add(row.Name);
+                bool sameRoute=manualResult.Layered==row.Default&&automaticResult.Layered==row.Default;
+                Console.WriteLine($"PARITY scenario={row.Name} manual={(manualResult.Layered?"fastpack":"legacy")} automatic={(automaticResult.Layered?"fastpack":"legacy")} samePose={samePose} fixed={row.Fixed}");
+                if(!samePose||!sameRoute)differences.Add(row.Name);
             }
             Check(differences.Count==0,"manual/no-gun parity or first-upload gun route mismatch: "+string.Join(", ",differences));
 
